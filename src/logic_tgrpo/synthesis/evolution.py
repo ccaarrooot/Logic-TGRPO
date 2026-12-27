@@ -28,8 +28,6 @@ def evolve(args):
     bank = [(question(row), first_text(row, "prototype", "category")) for row in seeds]
     if args.count < 1:
         raise ValueError("--count must be positive.")
-    if not args.no_problem_anchor and not args.prototypes:
-        raise ValueError("Pass --prototypes or opt into --no-problem-anchor.")
     if args.operators == ["CROSSOVER"] and len({item[0] for item in bank}) < 2:
         raise ValueError("CROSSOVER requires two distinct seed statements.")
     rng = random.Random(args.seed)

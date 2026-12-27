@@ -42,6 +42,12 @@ def device_flag(parser, default="auto"):
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=default)
 
 
+def prototype_flag(parser):
+    parser.add_argument(
+        "--prototypes", metavar="PATH", help="Replace the 17 bundled prototypes with a JSON library."
+    )
+
+
 def budgets(parser):
     parser.add_argument("--max-prompt-length", type=positive, default=4096)
     parser.add_argument("--thinking-tokens", type=positive, default=5500)
@@ -92,7 +98,7 @@ def build_parser():
     commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
     evolve = commands.add_parser("evolve", help="Synthesize optimization problem statements.")
     evolve.add_argument("--seeds", required=True)
-    evolve.add_argument("--prototypes")
+    prototype_flag(evolve)
     evolve.add_argument("--no-problem-anchor", action="store_true")
     evolve.add_argument("--output", required=True)
     evolve.add_argument("--count", type=positive, default=100)
@@ -105,7 +111,7 @@ def build_parser():
         "synthesize-solutions", help="Build and execute Connection Graph solutions."
     )
     solve.add_argument("--input", required=True)
-    solve.add_argument("--prototypes")
+    prototype_flag(solve)
     solve.add_argument("--no-solution-anchor", action="store_true")
     solve.add_argument("--output", required=True)
     solve.add_argument("--model", default="gpt-5-mini")
@@ -158,7 +164,7 @@ def build_parser():
     rl.add_argument("--lrm-adapter")
     rl.add_argument("--lrm-device", choices=["cpu", "cuda"], default="cpu")
     rl.add_argument("--lrm-max-length", type=positive, default=4096)
-    rl.add_argument("--prototypes")
+    prototype_flag(rl)
     rl.add_argument("--no-logic", action="store_true")
     rl.add_argument("--no-prototype", action="store_true")
     rl.add_argument("--judge-model", default="gpt-5-mini")

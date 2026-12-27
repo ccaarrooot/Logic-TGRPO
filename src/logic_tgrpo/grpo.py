@@ -72,8 +72,6 @@ def train_rl(args, solver):
         raise ValueError("Launch this release with one process to keep rollout groups together.")
     if not args.no_logic and not args.lrm_adapter:
         raise ValueError("Provide --lrm-adapter or select the --no-logic ablation.")
-    if not args.no_prototype and not args.prototypes:
-        raise ValueError("Provide --prototypes or select the --no-prototype ablation.")
     if args.generations < 2 or args.temperature <= 0 or not 0 < args.top_p <= 1:
         raise ValueError(
             "RL requires at least two generations, positive temperature, and 0 < top-p <= 1."
@@ -109,7 +107,9 @@ def train_rl(args, solver):
         )
     )
     judge = (
-        None if args.no_prototype else PrototypeJudge(load_prototypes(args.prototypes), args.judge_model)
+        None
+        if args.no_prototype
+        else PrototypeJudge(load_prototypes(args.prototypes), args.judge_model, for_reward=True)
     )
     group_reward = GroupReward(solver, scorer, judge)
 

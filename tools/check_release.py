@@ -1,11 +1,16 @@
 """Audit the exact Git tree to be published; this command never prints candidate secret values."""
 
 import argparse
+import hashlib
 import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
+FIGURE = "docs/assets/pipeline.png"
+FIGURE_SHA256 = "f07a59980a2d557d329a186aa5fdc77ac9cb43aca2091d3c30db757c766c3ebe"
+LIBRARY = "src/logic_tgrpo/prototypes.json"
+LIBRARY_SHA256 = "461e9389f0ac5703148b09cdf2f3881c39cf5c3d375c6d1f396c58dfa7a9e2cc"
 TOP_LEVEL = {
     ".dockerignore",
     ".gitattributes",
@@ -58,7 +63,7 @@ def blob_entries(staged):
 
 def allowed(path):
     item = PurePosixPath(path)
-    if path in TOP_LEVEL:
+    if path in TOP_LEVEL or path in {FIGURE, LIBRARY}:
         return True
     if any(
         part.casefold() in LOCAL_DIRS or part.casefold().startswith("checkpoint-")
@@ -80,11 +85,19 @@ def main():
     if not entries:
         parser.exit(1, "No Git files to audit. Stage the code first.\n")
     problems = []
+    for missing in sorted({FIGURE, LIBRARY} - {path for path, _, _ in entries}):
+        problems.append(f"{missing}: missing release asset")
     for path, mode, oid in entries:
         if mode not in {"100644", "100755"} or not allowed(path):
             problems.append(f"{path}: unapproved path or file type")
             continue
         raw = git("cat-file", "blob", oid)
+        if path == FIGURE:
+            if hashlib.sha256(raw).hexdigest() != FIGURE_SHA256:
+                problems.append(f"{path}: expected the reviewed Figure 1 PNG")
+            continue
+        if path == LIBRARY and hashlib.sha256(raw).hexdigest() != LIBRARY_SHA256:
+            problems.append(f"{path}: expected the reviewed library of 17 prototypes")
         if len(raw) > 256 * 1024 or b"\x00" in raw:
             problems.append(f"{path}: oversized or binary content")
             continue
@@ -99,7 +112,7 @@ def main():
                 problems.append(f"{path}:{line}: {reason}")
     if problems:
         parser.exit(1, "\n".join(problems) + "\n")
-    print(f"Audited {len(entries)} Git files: source and documentation checks passed.")
+    print(f"Audited {len(entries)} Git files: code, documents, Figure 1 and prototypes checked.")
 
 
 if __name__ == "__main__":

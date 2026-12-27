@@ -1,16 +1,41 @@
-"""Load user-supplied prototypes and judge structural adherence."""
+"""Load the bundled OR prototypes or a custom library and judge structural adherence."""
 
 import json
 from functools import lru_cache
+from importlib.resources import files
 from pathlib import Path
 
 from ..api import ask_json
 from ..data import first_text, number
 from ..rewards import PROTOTYPE_LABEL, canonical_category
 
+# Appendix A describes families without any instance text, coefficients or solutions.
+# Both RL calls (classification and scoring) see these same structural criteria.
+FAMILY_CRITERIA = {
+    "resourceallocation": "Allocate a shared budget to maximize return with lower bounds and share limits.",
+    "productionplanning": "Choose production quantities to maximize profit under resource and demand limits.",
+    "scheduling": "Choose time-indexed starts to minimize cost while meeting coverage and continuity rules.",
+    "blending": "Combine ingredients for profit subject to material balance, quality bounds and availability.",
+    "workforcemanagement": "Minimize staff with cyclic start days, work and rest periods, and demand coverage.",
+    "selection": "Select a subset with binary choices, cardinality, budget, eligibility and exclusion rules.",
+    "sizing": "Size production activities for throughput under coupled processing or machine capacities.",
+    "routing": "Choose feasible transport arcs or paths to meet supplies and demands at minimum cost.",
+    "inventorymanagement": "Minimize production and holding costs with stock balance, capacities and boundary stocks.",
+    "packaging": "Maximize packed value under capacity, item exclusivity and integrality constraints.",
+    "pricing": "Optimize revenue or profit by linking allowed prices and demand through the pricing rules.",
+    "balancing": "Allocate workload across units and link common throughput to each unit's capacity.",
+    "portfoliooptimization": "Allocate all capital for return or utility with diversification and share bounds.",
+    "networkflow": "Route flow at minimum cost with node conservation and arc capacity constraints.",
+    "covering": "Open a minimum-cost set of facilities covering every required demand point.",
+    "layout": "Allocate limited space to maximize revenue under space, budget, labor or adjacency requirements.",
+    "warehouseselection": "Minimize opening and service costs with linked assignment, capacity and demand rules.",
+}
 
-def load_prototypes(path):
-    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+def load_prototypes(path=None):
+    """Read the 17 reference models by default. Keep stored answers out of prompts."""
+    source = files("logic_tgrpo").joinpath("prototypes.json") if path is None else Path(path)
+    raw = json.loads(source.read_text(encoding="utf-8-sig"))
     if isinstance(raw, dict):
         entries = raw.items()
     elif isinstance(raw, list):
@@ -47,6 +72,8 @@ def load_prototypes(path):
         normalized = canonical_category(label)
         if normalized in prototypes:
             raise ValueError(f"Duplicate prototype category: {label}")
+        # Pass only the modeling fields to synthesis and the structural judge.
+        # The original library also records provenance and solution.ans.
         prototypes[normalized] = {
             "category": label,
             "description": description,
@@ -59,12 +86,15 @@ def load_prototypes(path):
 
 
 class PrototypeJudge:
-    def __init__(self, prototypes, model):
-        self.prototypes = prototypes
+    def __init__(self, prototypes, model, *, for_reward=False):
         self.model = model
         self._cached_match = lru_cache(maxsize=1024)(self._match)
-        self.catalog = [
-            {
+        catalog = {}
+        for key, proto in prototypes.items():
+            if for_reward and key in FAMILY_CRITERIA:
+                catalog[key] = {"category": proto["category"], "structure": FAMILY_CRITERIA[key]}
+                continue
+            catalog[key] = {
                 "category": proto["category"],
                 "description": proto["description"],
                 "objective": proto["CG"]["objective"].get("formulation", ""),
@@ -72,8 +102,9 @@ class PrototypeJudge:
                     c.get("formulation") or c.get("description", "") for c in proto["CG"]["constraints"]
                 ],
             }
-            for proto in prototypes.values()
-        ]
+        self.catalog = list(catalog.values())
+        # Synthesis needs the original CG and code. RL only needs the family rubric.
+        self.prototypes = catalog if for_reward else prototypes
 
     def _match(self, question):
         result = ask_json(

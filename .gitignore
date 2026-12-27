@@ -12,6 +12,7 @@ logs/
 artifacts/
 wandb/
 *.json
+!/src/logic_tgrpo/prototypes.json
 *.jsonl
 *.ndjson
 *.csv

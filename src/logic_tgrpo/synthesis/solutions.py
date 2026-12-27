@@ -123,8 +123,6 @@ def build_solution(text, prototype, model):
 
 
 def solve(args, solver):
-    if not args.no_solution_anchor and not args.prototypes:
-        raise ValueError("Pass --prototypes or opt into --no-solution-anchor.")
     if args.attempts < 1:
         raise ValueError("--attempts must be positive.")
     judge = (

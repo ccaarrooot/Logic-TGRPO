@@ -1,8 +1,10 @@
 import contextlib
 import io
+import json
 import math
 import tempfile
 import unittest
+from importlib.resources import files
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -11,6 +13,7 @@ from logic_tgrpo.data import load_unlabeled, read_records, write_records
 from logic_tgrpo.prompts import format_score
 from logic_tgrpo.rewards import (
     GroupReward,
+    canonical_category,
     composite_reward,
     label_trajectory,
     logic_target,
@@ -18,6 +21,7 @@ from logic_tgrpo.rewards import (
 )
 from logic_tgrpo.solver import Solver, SolveResult
 from logic_tgrpo.synthesis.cg.constraint import get_constraints
+from logic_tgrpo.synthesis.prototypes import PrototypeJudge, load_prototypes
 from logic_tgrpo.synthesis.solutions import assemble_code
 
 FORMATTED = """Mathematical Model:
@@ -31,6 +35,62 @@ Python Code Solution Using gurobipy:
 
 
 class PipelineTests(unittest.TestCase):
+    def test_bundled_prototypes_retain_answers_only_in_the_archive(self):
+        raw = json.loads(files("logic_tgrpo").joinpath("prototypes.json").read_text(encoding="utf-8"))
+        library = load_prototypes()
+        self.assertEqual(len(raw), 17)
+        self.assertEqual(len(library), 17)
+        for row in raw:
+            with self.subTest(category=row["category"]):
+                solution = row["solution"]
+                self.assertTrue(math.isfinite(solution["ans"]))
+                self.assertTrue(row["source"] and row["description"])
+                self.assertTrue(solution["CG"]["constraints"] and solution["CG"]["variables"])
+                compile(solution["code"], "<prototype>", "exec")
+                reference = library[canonical_category(row["category"])]
+                self.assertEqual(set(reference), {"category", "description", "CG", "code"})
+                self.assertEqual(reference["CG"], solution["CG"])
+                self.assertEqual(reference["code"], solution["code"].strip())
+
+    def test_prototype_judge_skips_recorded_answers_and_accepts_an_override(self):
+        library = load_prototypes()
+        judge = PrototypeJudge(library, "offline", for_reward=True)
+        self.assertEqual(len(judge.catalog), 17)
+        for entry in judge.catalog:
+            self.assertEqual(set(entry), {"category", "structure"})
+            self.assertTrue(entry["structure"])
+        with patch("logic_tgrpo.synthesis.prototypes.ask_json") as ask:
+            ask.side_effect = [{"category": "Packing"}, {"score": 0.6}]
+            self.assertEqual(judge("q", "generated model"), 0.6)
+            for call in ask.call_args_list:
+                for field in ("ans", "code", "CG", "description", "objective", "constraints"):
+                    self.assertNotIn(f'"{field}":', call.args[2])
+                for reference in library.values():
+                    self.assertNotIn(reference["description"], call.args[2])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "custom.json"
+            write_records(path, [library["packaging"]])
+            self.assertEqual(load_prototypes(path), {"packaging": library["packaging"]})
+
+    def test_anchored_synthesis_defaults_to_the_bundled_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            seed, problems, out = root / "seed.jsonl", root / "problems.jsonl", root / "out.jsonl"
+            write_records(seed, [{"question": "Seed", "prototype": "Scheduling"}])
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                patch("logic_tgrpo.api.get_client"),
+                patch("logic_tgrpo.synthesis.evolution.ask_json", return_value={"question": "New"}) as ask,
+                patch("logic_tgrpo.synthesis.prototypes.ask_json", return_value={"category": "Scheduling"}),
+                patch("logic_tgrpo.cli.solver", return_value=lambda _: SolveResult(True, 1, 0)),
+                patch("logic_tgrpo.synthesis.solutions.build_solution", return_value=({}, "pass", "ok")) as build,
+            ):
+                main(["evolve", "--seeds", str(seed), "--count", "1", "--output", str(problems)])
+                main(["synthesize-solutions", "--input", str(problems), "--output", str(out)])
+            self.assertNotIn('"ans":', ask.call_args.args[2])
+            self.assertEqual(build.call_args.args[1], load_prototypes()["scheduling"])
+            self.assertEqual(read_records(out)[0]["prototype"], "Scheduling")
+
     def test_adaptation_projects_away_all_gold_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,0 +1,2275 @@
+[
+  {
+    "category": "Resource Allocation",
+    "name": "Real Estate Investment Allocation",
+    "source": "ReSocratic index 62 (also NL4LP #0)",
+    "description": "Mrs. Watson wants to invest in the real-estate market and has a total budget of at most $760000. She has two choices which include condos and detached houses. Each dollar invested in condos yields a $0.50 profit and each dollar invested in detached houses yields a $1 profit. A minimum of 20% of all money invested must be in condos, and at least $20000 must be in detached houses. Formulate an LP that can be used to maximize total profit earned from Mrs. Watson's investment.",
+    "solution": {
+      "CG": {
+        "description": "Mrs. Watson wants to invest in the real-estate market and has a total budget of at most $760000. She has two choices which include condos and detached houses. Each dollar invested in condos yields a $0.50 profit and each dollar invested in detached houses yields a $1 profit. A minimum of 20% of all money invested must be in condos, and at least $20000 must be in detached houses. Formulate an LP that can be used to maximize total profit earned from Mrs. Watson's investment.",
+        "parameters": {
+          "NumOptions": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of investment choices (condos and detached houses)"
+          },
+          "TotalBudget": {
+            "shape": [],
+            "type": "float",
+            "definition": "Total available budget for investment (dollars)"
+          },
+          "ProfitCondos": {
+            "shape": [],
+            "type": "float",
+            "definition": "Profit earned per dollar invested in condos (dollars of profit per dollar invested)"
+          },
+          "ProfitDetached": {
+            "shape": [],
+            "type": "float",
+            "definition": "Profit earned per dollar invested in detached houses (dollars of profit per dollar invested)"
+          },
+          "MinFractionCondos": {
+            "shape": [],
+            "type": "float",
+            "definition": "Minimum fraction of total invested funds that must be allocated to condos (20%)"
+          },
+          "MinInvestmentDetached": {
+            "shape": [],
+            "type": "float",
+            "definition": "Minimum dollar amount that must be invested in detached houses (dollars)"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total profit from Mrs. Watson's investments, i.e., maximize 0.5 times the dollars invested in condos plus 1 times the dollars invested in detached houses.",
+          "formulation": "$ProfitCondos\\cdot C + ProfitDetached\\cdot D$",
+          "direction": "maximize",
+          "code": "del.setObjective(ProfitCondos * C + ProfitDetached * D, GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Amount invested in condos (C) plus amount invested in detached houses (D) cannot exceed the total budget: C + D <= 760000",
+            "formulation": "$C + D \\le 760000$",
+            "code": "model.addConstr(C + D <= TotalBudget, name=\"Constraint_0\")",
+            "role_in_objective": "C and D are the primary decision variables; the objective is to maximize total profit: maximize ProfitCondos * C + ProfitDetached * D (numerically: maximize 0.5*C + 1.0*D)."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "At least 20% of the total invested funds must be in condos: C >= 0.20*(C + D) (equivalently 4*C >= D)",
+            "formulation": "C \\ge 0.20\\,(C + D) \\quad \\text{(equivalently } 4C \\ge D\\text{)}",
+            "code": "model.addConstr(4 * C >= D, name=\"Constraint_1\")",
+            "role_in_objective": "This constraint restricts feasible allocations C and D while the objective is to maximize total profit = ProfitCondos * C + ProfitDetached * D."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "At least $20,000 must be invested in detached houses: D >= 20000",
+            "formulation": "$D \\ge 20000$",
+            "code": "model.addConstr(D >= MinInvestmentDetached, name=\"Constraint_2\")",
+            "role_in_objective": "Decision variable representing investment in detached houses; increasing D increases profit by ProfitDetached per dollar (objective coefficient)."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Non-negativity: C >= 0",
+            "formulation": "C \\ge 0",
+            "code": "model.addConstr(C >= 0, name=\"Constraint_3\")",
+            "role_in_objective": "Enforces non-negativity of the condo investment variable; C appears in the objective with coefficient ProfitCondos"
+          },
+          {
+            "name": "Constraint_4",
+            "description": "Non-negativity: D >= 0",
+            "formulation": "$D \\ge 0$",
+            "code": "model.addConstr(D >= 0, \"Constraint_4\")",
+            "role_in_objective": "D appears in the objective with coefficient ProfitDetached and contributes ProfitDetached * D to total profit."
+          }
+        ],
+        "variables": {
+          "C": {
+            "shape": [],
+            "definition": "Amount of money (in dollars) invested in condos. Decision variable, nonnegative.",
+            "type": "continuous",
+            "role_in_objective": "Decision variable contributing to total profit with coefficient ProfitCondos (0.50 dollars of profit per dollar invested).",
+            "related_constraints": [
+              "Constraint_0 (Budget constraint: C + D \\le TotalBudget)",
+              "Constraint_condo_min_fraction (Minimum fraction in condos: C \\ge MinFractionCondos*(C + D))",
+              "Nonnegativity constraint (C \\ge 0)"
+            ]
+          },
+          "D": {
+            "shape": [],
+            "definition": "Amount of money (in dollars) invested in detached houses. Decision variable, nonnegative.",
+            "type": "continuous",
+            "role_in_objective": "Decision variable contributing to total profit with coefficient ProfitDetached (1.00 dollars of profit per dollar invested).",
+            "related_constraints": [
+              "Constraint_0 (Budget constraint: C + D \\le TotalBudget)",
+              "Constraint_detached_min_investment (Minimum detached investment: D \\ge MinInvestmentDetached)",
+              "Nonnegativity constraint (D \\ge 0)"
+            ]
+          }
+        }
+      },
+      "code": "import os\nimport json\nfrom gurobipy import Model, GRB\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Define the parameters (cast to appropriate numeric types)\nNumOptions = int(data[\"NumOptions\"])\nTotalBudget = float(data[\"TotalBudget\"])\nProfitCondos = float(data[\"ProfitCondos\"])\nProfitDetached = float(data[\"ProfitDetached\"])\nMinFractionCondos = float(data[\"MinFractionCondos\"])\nMinInvestmentDetached = float(data[\"MinInvestmentDetached\"])\n\n# Define the variables (nonnegative by default)\nC = model.addVar(vtype=GRB.CONTINUOUS, name=\"C\")\nD = model.addVar(vtype=GRB.CONTINUOUS, name=\"D\")\n\n# Define the constraints\nmodel.addConstr(C + D <= TotalBudget, name=\"Constraint_0\")\n# Minimum 20% of total invested must be in condos: C >= MinFractionCondos*(C + D)\n# Which can be rearranged to: (1 - MinFractionCondos) * C >= MinFractionCondos * D\n# For MinFractionCondos = 0.2 -> 0.8*C >= 0.2*D -> 4*C >= D\nmodel.addConstr((1.0 - MinFractionCondos) * C >= MinFractionCondos * D, name=\"Constraint_1\")\nmodel.addConstr(D >= MinInvestmentDetached, name=\"Constraint_2\")\nmodel.addConstr(C >= 0, name=\"Constraint_3\")\nmodel.addConstr(D >= 0, name=\"Constraint_4\")\n\n# Define the objective\nmodel.setObjective(ProfitCondos * C + ProfitDetached * D, GRB.MAXIMIZE)\n\n# Optimize the model\nmodel.optimize()\n\n# Output optimal objective value\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value:\", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    # write status code or message\n    print(\"Model status:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 684000.0
+    }
+  },
+  {
+    "category": "Production Planning",
+    "name": "Furniture Production Planning (Elm Furniture)",
+    "source": "ReSocratic index 266 (also NL4LP #6)",
+    "description": "A chair produced by Elm Furniture yields a profit of $43, while every dresser yields a $52 profit. Each week, 17 gallons of stain and 11 lengths of oak wood are available. Each chair requires 1.4 gallons of stain and 2 lengths of oak wood, while each dresser requires 1.1 gallons of stain and 3 lengths of oak wood. Determine the maximum profit.",
+    "solution": {
+      "CG": {
+        "description": "A chair produced by Elm Furniture yields a profit of $43, while every dresser yields a $52 profit. Each week, 17 gallons of stain and 11 lengths of oak wood are available. Each chair requires 1.4 gallons of stain and 2 lengths of oak wood, while each dresser requires 1.1 gallons of stain and 3 lengths of oak wood. Determine the maximum profit.",
+        "parameters": {
+          "P": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of product types (chair and dresser)"
+          },
+          "Profit": {
+            "shape": [
+              "P"
+            ],
+            "type": "integer",
+            "definition": "Profit (dollars) per unit for each product [chair, dresser]"
+          },
+          "StainAvailable": {
+            "shape": [],
+            "type": "float",
+            "definition": "Gallons of stain available each week"
+          },
+          "OakAvailable": {
+            "shape": [],
+            "type": "float",
+            "definition": "Lengths of oak wood available each week"
+          },
+          "StainPerUnit": {
+            "shape": [
+              "P"
+            ],
+            "type": "float",
+            "definition": "Gallons of stain required per unit for each product [chair, dresser]"
+          },
+          "OakPerUnit": {
+            "shape": [
+              "P"
+            ],
+            "type": "float",
+            "definition": "Lengths of oak wood required per unit for each product [chair, dresser]"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total weekly profit from producing chairs and dressers.",
+          "formulation": "$\\sum_{i=1}^{P} \\mathrm{Profit}_i x_i$",
+          "direction": "maximize",
+          "code": "del.setObjective(quicksum(Profit[i] * x[i] for i in range(P)), GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "1.4 * (number of chairs) + 1.1 * (number of dressers) <= 17 (stain availability)",
+            "formulation": "$1.4\\,x_{\\text{chair}} + 1.1\\,x_{\\text{dresser}} \\le 17$",
+            "code": "model.addConstr(1.4 * x_chair + 1.1 * x_dresser <= 17, name=\"Constraint_0\")",
+            "role_in_objective": "Both x_chair and x_dresser are decision variables whose values determine the total profit (to be maximized) via Profit coefficients [43, 52]."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "2 * (number of chairs) + 3 * (number of dressers) <= 11 (oak wood availability)",
+            "formulation": "$2x_{\\text{chair}} + 3x_{\\text{dresser}} \\le 11$",
+            "code": "model.addConstr(2 * x_chair + 3 * x_dresser <= 11, name=\"Constraint_1\")",
+            "role_in_objective": "Decision variables representing production quantities that determine total profit (maximize 43*x_chair + 52*x_dresser)"
+          },
+          {
+            "name": "Constraint_2",
+            "description": "number of chairs >= 0 and number of dressers >= 0 (non-negativity)",
+            "formulation": "x_i \\ge 0 \\quad \\forall i = 1,\\ldots,P",
+            "code": "model.addConstr(x_chair >= 0, name=\"NonNeg_chair\")\nmodel.addConstr(x_dresser >= 0, name=\"NonNeg_dresser\")",
+            "role_in_objective": "These decision variables are the quantities whose profits are summed in the objective (maximize Profit^T x)"
+          }
+        ],
+        "variables": {
+          "x_chair": {
+            "shape": [],
+            "definition": "Number of chairs produced per week",
+            "type": "non-negative integer",
+            "role_in_objective": "Decision variable; contributes to total profit multiplied by Profit[chair] = 43",
+            "related_constraints": [
+              "Constraint_0 (stain availability)"
+            ]
+          },
+          "x_dresser": {
+            "shape": [],
+            "definition": "Number of dressers produced per week",
+            "type": "non-negative integer",
+            "role_in_objective": "Decision variable; contributes to total profit multiplied by Profit[dresser] = 52",
+            "related_constraints": [
+              "Constraint_0 (stain availability)"
+            ]
+          },
+          "x": {
+            "shape": [
+              "P"
+            ],
+            "definition": "Number of units produced for each product type; index ordering: x_1 = number of chairs, x_2 = number of dressers",
+            "type": "non-negative (continuous)",
+            "role_in_objective": "Decision variables whose weighted sum with Profit gives total profit (objective: maximize Profit^T x)",
+            "related_constraints": "Stain capacity constraint (stain consumption per unit \\cdot x <= StainAvailable); Oak capacity constraint (oak consumption per unit \\cdot x <= OakAvailable); Non-negativity (this constraint)"
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\n# Load data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters (with safe conversions)\n# If P is not provided as an int, fallback to length of Profit\nProfit = data[\"Profit\"]\nP = int(data.get(\"P\", len(Profit)))\nStainAvailable = float(data[\"StainAvailable\"])\nOakAvailable = float(data[\"OakAvailable\"])\nStainPerUnit = data[\"StainPerUnit\"]\nOakPerUnit = data[\"OakPerUnit\"]\n\n# Create model\nmodel = Model(\"OptimizationProblem\")\n\n# Decision variables: number of units for each product (non-negative integers)\nx = model.addVars(range(P), vtype=GRB.INTEGER, lb=0, name=\"x\")\n\n# Resource constraints\nmodel.addConstr(quicksum(StainPerUnit[i] * x[i] for i in range(P)) <= StainAvailable, name=\"StainConstraint\")\nmodel.addConstr(quicksum(OakPerUnit[i] * x[i] for i in range(P)) <= OakAvailable, name=\"OakConstraint\")\n\n# Objective: maximize profit\nmodel.setObjective(quicksum(Profit[i] * x[i] for i in range(P)), GRB.MAXIMIZE)\n\n# Optimize\nmodel.optimize()\n\n# Output results\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value:\", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal) + \"\\n\")\n        for i in range(P):\n            f.write(f\"{x[i].VarName}: {x[i].X}\\n\")\nelse:\n    print(\"Optimization did not find an optimal solution. Status code:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 224.0
+    }
+  },
+  {
+    "category": "Scheduling",
+    "name": "Bus Route Crew Scheduling",
+    "source": "IndustryOR (Easy, LP)",
+    "description": "For a certain daytime and nighttime service bus route, the number of drivers and crew members required during each time period is given in Table 1-2:\nTable 1-2\n\\begin{tabular}{|c|c|c||c|c|c|}\n\\hline Shift & Time & Number Required & Shift & Time & Number Required \\\\\n\\hline 1 & $6: 00 \\sim 10: 00$ & 60 & 4 & $18: 00 \\sim 22: 00$ & 50 \\\\\n\\hline 2 & $10: 00 \\sim 14: 00$ & 70 & 5 & $22: 00 \\sim 2: 00$ & 20 \\\\\n\\hline 3 & $14: 00 \\sim 18: 00$ & 60 & 6 & $2: 00 \\sim 6: 00$ & 30 \\\\\n\\hline\n\\end{tabular}\n\nAssuming that the drivers and crew members start working at the beginning of each time period and work continuously for 8 hours, how many drivers and crew members should be assigned to this bus route at least? Write down the linear programming model for this problem.",
+    "solution": {
+      "CG": {
+        "description": "For a certain daytime and nighttime service bus route, the number of drivers and crew members required during each time period is given in Table 1-2:\nTable 1-2\n\\begin{tabular}{|c|c|c||c|c|c|}\n\\hline Shift & Time & Number Required & Shift & Time & Number Required \\\\\n\\hline 1 & $6: 00 \\sim 10: 00$ & 60 & 4 & $18: 00 \\sim 22: 00$ & 50 \\\\\n\\hline 2 & $10: 00 \\sim 14: 00$ & 70 & 5 & $22: 00 \\sim 2: 00$ & 20 \\\\\n\\hline 3 & $14: 00 \\sim 18: 00$ & 60 & 6 & $2: 00 \\sim 6: 00$ & 30 \\\\\n\\hline\n\\end{tabular}\n\nAssuming that the drivers and crew members start working at the beginning of each time period and work continuously for 8 hours, how many drivers and crew members should be assigned to this bus route at least? Write down the linear programming model for this problem.",
+        "parameters": {
+          "NumShifts": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of time periods (shifts) in the planning horizon"
+          },
+          "RequiredStaff": {
+            "shape": [
+              "NumShifts"
+            ],
+            "type": "integer",
+            "definition": "Number of drivers/crew members required in each shift (shifts 1..6 respectively)"
+          },
+          "ShiftStart": {
+            "shape": [
+              "NumShifts"
+            ],
+            "type": "integer",
+            "definition": "Start time (hour of day) of each shift (shifts 1..6 respectively). Times given in 24-hour clock"
+          },
+          "ShiftEnd": {
+            "shape": [
+              "NumShifts"
+            ],
+            "type": "integer",
+            "definition": "End time (hour of day) of each shift (shifts 1..6 respectively). Times given in 24-hour clock"
+          },
+          "PeriodLength": {
+            "shape": [
+              "NumShifts"
+            ],
+            "type": "integer",
+            "definition": "Duration (hours) of each time period/shift (shifts 1..6 respectively)"
+          },
+          "WorkHoursPerAssignment": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of continuous hours a driver/crew member works when starting at the beginning of a time period"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total number of drivers and crew members assigned to the route.",
+          "formulation": "$\\sum_{t=1}^{\\text{NumShifts}} x_t$",
+          "direction": "minimize",
+          "code": "minimize the total number of staff starting across all shifts, i.e., sum_t x[t]. In gurobipy this is set via model.setObjective with quicksum over x[0..NumShifts-1] and GRB.MINIMIZE.\n\nmodel.setObjective(quicksum(x[i] for i in range(NumShifts)), GRB.MINIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For each time period t = 1..6, the total number of staff who start at time t plus those who started at the previous time period must cover the requirement: x_t + x_{t-1} >= RequiredStaff[t] (with index t-1 taken cyclically, i.e. for t=1 use t-1=6).",
+            "formulation": "\\forall t\\in\\{1,\\dots,6\\},\\quad x_t + x_{t-1} \\ge \\text{RequiredStaff}[t],\\quad\\text{with the index }t-1\\text{ taken cyclically (i.e. }x_0\\equiv x_6\\text{)}.",
+            "code": "for i in range(NumShifts):\n    prev = (i - 1) % NumShifts\n    model.addConstr(x[i] + x[prev] >= RequiredStaff[i])",
+            "role_in_objective": "These x_t variables are minimized in the objective to find the smallest total number of staff: minimize \\sum_{t=1}^{6} x_t."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "All decision variables x_t (number of drivers/crew starting at the beginning of period t) must be integer.",
+            "formulation": "\\(x_t \\in \\mathbb{Z}_{\\ge 0},\\quad t = 1,\\dots,\\text{NumShifts}\\).",
+            "code": "for t in range(NumShifts):\n    x[t].vtype = GRB.INTEGER",
+            "role_in_objective": "These integer decision variables determine the workforce size; the objective is to minimize the total staff assigned, e.g. minimize \\(\\sum_{t=1}^{\\text{NumShifts}} x_t\\)."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "All decision variables x_t must be nonnegative (x_t >= 0 for all t = 1..6).",
+            "formulation": "x_t \\ge 0 \\quad \\forall\\; t = 1,\\dots,6",
+            "code": "for t in range(NumShifts):\n    model.addConstr(x[t] >= 0, name=f\"Constraint_2_{t+1}\")",
+            "role_in_objective": "These variables are summed in the objective to minimize the total number of drivers/crew assigned (e.g., minimize \\sum_{t=1}^{6} x_t)."
+          }
+        ],
+        "variables": {
+          "x": {
+            "shape": [
+              "NumShifts"
+            ],
+            "definition": "x_t = number of drivers/crew members who start work at the beginning of time period t (for t=1..6).",
+            "type": "integer, nonnegative",
+            "role_in_objective": "Decision variable; contributes to the objective as a summand when minimizing total assigned staff (objective would be minimize \\sum_{t=1}^{6} x_t).",
+            "related_constraints": "Constraint_0: coverage constraint x_t + x_{t-1} >= RequiredStaff[t] (with cyclic indexing)"
+          },
+          "x_t": {
+            "shape": [
+              "NumShifts"
+            ],
+            "definition": "Number of drivers/crew members who start working at the beginning of period t (for t = 1..NumShifts). Each such person works for WorkHoursPerAssignment hours starting at that period start.",
+            "type": "integer (non-negative)",
+            "role_in_objective": "Decision variable. The objective is to minimize the total number of assigned staff, typically expressed as minimize \\(\\sum_{t=1}^{\\text{NumShifts}} x_t\\).",
+            "related_constraints": "Coverage constraints: for each period s, the sum of x_t for all start periods t whose 8-hour assignment covers period s must be at least RequiredStaff_s; plus implicit nonnegativity constraints."
+          }
+        }
+      },
+      "code": "import os\nimport json\nfrom gurobipy import Model, GRB, quicksum\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters (make sure types are correct)\nNumShifts = int(data[\"NumShifts\"])\nRequiredStaff = [int(r) for r in data[\"RequiredStaff\"]]\n# The following parameters are not used in this simple formulation, but read for completeness\nShiftStart = data.get(\"ShiftStart\", None)\nShiftEnd = data.get(\"ShiftEnd\", None)\nPeriodLength = data.get(\"PeriodLength\", None)\nWorkHoursPerAssignment = int(data.get(\"WorkHoursPerAssignment\", 8))\n\n# Decision variables: x[t] = number of staff who start at beginning of shift t\nx = model.addVars(range(NumShifts), vtype=GRB.INTEGER, lb=0, name=\"x\")\n\n# Coverage constraints:\n# A worker who starts at shift (t-1) or at shift t can cover shift t (8-hour coverage = two consecutive 4-hr shifts)\nfor i in range(NumShifts):\n    prev = (i - 1) % NumShifts\n    model.addConstr(x[i] + x[prev] >= RequiredStaff[i], name=f\"coverage_{i}\")\n\n# Objective: minimize total number of staff starting across all shifts\nmodel.setObjective(quicksum(x[i] for i in range(NumShifts)), GRB.MINIMIZE)\n\n# Solve\nmodel.optimize()\n\n# Output results\nif model.status == GRB.OPTIMAL:\n    obj_val = model.objVal\n    print(\"Optimal Objective Value:\", obj_val)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(obj_val))\n    # Optionally write the decision variables\n    with open(\"output_solution_vars.txt\", \"w\") as f:\n        for i in range(NumShifts):\n            f.write(f\"x[{i}] = {int(x[i].x)}\\n\")\nelse:\n    print(\"Model finished with status:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 150.0
+    }
+  },
+  {
+    "category": "Blending",
+    "name": "Coffee Blend Optimization",
+    "source": "ReSocratic index 60",
+    "description": "My cousin sells two different coffee blends: the Drummondville blend and the Victoriaville blend. Each blend contains both arabica and robusta coffee beans. A bag of the Drummondville blend contains 600 grams of arabica beans and 400 grams of robusta beans, whereas a bag of the Victoriaville blend contains 375 grams of arabica beans and 625 grams of robusta beans. The profit from each bag of Drummondville sold is $5 and the profit from each bag of Victoriaville blend sold is $7. If his total production must not exceed his available stock of 24000 grams of arabica beans and 17000 grams of robusta beans, solving the optimal production quantities for each type of blend, finally only answer what is the maximum profit that can be achieved?",
+    "solution": {
+      "CG": {
+        "description": "My cousin sells two different coffee blends: the Drummondville blend and the Victoriaville blend. Each blend contains both arabica and robusta coffee beans. A bag of the Drummondville blend contains 600 grams of arabica beans and 400 grams of robusta beans, whereas a bag of the Victoriaville blend contains 375 grams of arabica beans and 625 grams of robusta beans. The profit from each bag of Drummondville sold is $5 and the profit from each bag of Victoriaville blend sold is $7. If his total production must not exceed his available stock of 24000 grams of arabica beans and 17000 grams of robusta beans, solving the optimal production quantities for each type of blend, finally only answer what is the maximum profit that can be achieved?",
+        "parameters": {
+          "NumBlends": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of different coffee blends (Drummondville and Victoriaville)"
+          },
+          "NumBeanTypes": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of coffee bean types (arabica and robusta)"
+          },
+          "ArabicaPerBag": {
+            "shape": [
+              "NumBlends"
+            ],
+            "type": "integer",
+            "definition": "Grams of arabica beans per bag for each blend (order: Drummondville, Victoriaville)"
+          },
+          "RobustaPerBag": {
+            "shape": [
+              "NumBlends"
+            ],
+            "type": "integer",
+            "definition": "Grams of robusta beans per bag for each blend (order: Drummondville, Victoriaville)"
+          },
+          "ProfitPerBag": {
+            "shape": [
+              "NumBlends"
+            ],
+            "type": "integer",
+            "definition": "Profit (dollars) earned per bag for each blend (order: Drummondville, Victoriaville)"
+          },
+          "AvailableArabica": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Total available stock of arabica beans in grams"
+          },
+          "AvailableRobusta": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Total available stock of robusta beans in grams"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total profit from selling Drummondville and Victoriaville coffee blend bags.",
+          "formulation": "$5x_1 + 7x_2$",
+          "direction": "maximize",
+          "code": "del.setObjective(5 * x_1 + 7 * x_2, GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "600 * (bags of Drummondville) + 375 * (bags of Victoriaville) <= 24000 (total arabica usage must not exceed available arabica)",
+            "formulation": "600 x_{D} + 375 x_{V} \\le 24000",
+            "code": "model.addConstr(600 * x_1 + 375 * x_2 <= AvailableArabica, name=\"Constraint_0\")",
+            "role_in_objective": "Decision variables representing production quantities; objective is to maximize total profit = 5 \\cdot x_D + 7 \\cdot x_V"
+          },
+          {
+            "name": "Constraint_1",
+            "description": "400 * (bags of Drummondville) + 625 * (bags of Victoriaville) <= 17000 (total robusta usage must not exceed available robusta)",
+            "formulation": "$$400,x_{D} ;+; 625,x_{V} ;le; 17000$$",
+            "code": "model.addConstr(400 * x_D + 625 * x_V <= 17000, name=\"Constraint_1\")",
+            "role_in_objective": "Decision variables representing production quantities; objective maximizes total profit = 5*x_D + 7*x_V"
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Number of bags of Drummondville and Victoriaville must be >= 0 (non-negativity)",
+            "formulation": "\\begin{aligned}x_{D} &\\ge 0, \\\\ x_{V} &\\ge 0.\\end{aligned}",
+            "code": "model.addConstr(x_D >= 0, name=\"Constraint_2_x_D_nonneg\")\nmodel.addConstr(x_V >= 0, name=\"Constraint_2_x_V_nonneg\")",
+            "role_in_objective": "Enforce feasibility by requiring production quantities to be non-negative (no negative numbers of bags)."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Number of bags of Drummondville and Victoriaville should be integer values (bags are discrete)",
+            "formulation": "x_1, x_2 \\in \\mathbb{Z}_{\\ge 0}",
+            "code": "x_1.vType = GRB.INTEGER\nx_2.vType = GRB.INTEGER\nmodel.addConstr(x_1 >= 0, name=\"Nonnegativity_x1\")\nmodel.addConstr(x_2 >= 0, name=\"Nonnegativity_x2\")",
+            "role_in_objective": "Decision variables representing production quantities; total profit = 5 x_1 + 7 x_2"
+          }
+        ],
+        "variables": {
+          "x_D": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Number of bags of the Drummondville blend produced",
+            "type": "non-negative integer",
+            "role_in_objective": "Contributes $5 per bag to total profit (term: 5 \\cdot x_D)",
+            "related_constraints": "Constraint_0 (arabica availability); also appears in the robusta availability constraint"
+          },
+          "x_V": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Number of bags of the Victoriaville blend produced",
+            "type": "non-negative integer",
+            "role_in_objective": "Contributes $7 per bag to total profit (term: 7 \\cdot x_V)",
+            "related_constraints": "Constraint_0 (arabica availability); also appears in the robusta availability constraint"
+          },
+          "x_1": {
+            "shape": [],
+            "definition": "Number of bags of Drummondville blend produced (nonnegative integer)",
+            "type": "integer",
+            "role_in_objective": "Contributes 5 * x_1 dollars to total profit",
+            "related_constraints": [
+              "Arabica availability constraint (600 x_1 + 375 x_2 <= 24000)",
+              "Robusta availability constraint (400 x_1 + 625 x_2 <= 17000)",
+              "Integrality/nonnegativity constraint (Constraint_3)"
+            ]
+          },
+          "x_2": {
+            "shape": [],
+            "definition": "Number of bags of Victoriaville blend produced (nonnegative integer)",
+            "type": "integer",
+            "role_in_objective": "Contributes 7 * x_2 dollars to total profit",
+            "related_constraints": [
+              "Arabica availability constraint (600 x_1 + 375 x_2 <= 24000)",
+              "Robusta availability constraint (400 x_1 + 625 x_2 <= 17000)",
+              "Integrality/nonnegativity constraint (Constraint_3)"
+            ]
+          }
+        }
+      },
+      "code": "import os\nimport json\nfrom gurobipy import Model, GRB\n\nmodel = Model(\"OptimizationProblem\")\n\n# Load data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters (expected shapes in data.json)\n# ArabicaPerBag and RobustaPerBag are lists of length 2: [Drummondville, Victoriaville]\nArabicaPerBag = data[\"ArabicaPerBag\"]\nRobustaPerBag = data[\"RobustaPerBag\"]\nProfitPerBag = data[\"ProfitPerBag\"]\nAvailableArabica = data[\"AvailableArabica\"]\nAvailableRobusta = data[\"AvailableRobusta\"]\n\n# Decision variables: number of bags of Drummondville (x_D) and Victoriaville (x_V)\nx_D = model.addVar(vtype=GRB.INTEGER, lb=0, name=\"x_D\")\nx_V = model.addVar(vtype=GRB.INTEGER, lb=0, name=\"x_V\")\n\n# Constraints: available beans\nmodel.addConstr(ArabicaPerBag[0] * x_D + ArabicaPerBag[1] * x_V <= AvailableArabica, name=\"ArabicaConstraint\")\nmodel.addConstr(RobustaPerBag[0] * x_D + RobustaPerBag[1] * x_V <= AvailableRobusta, name=\"RobustaConstraint\")\n\n# Objective: maximize profit\nmodel.setObjective(ProfitPerBag[0] * x_D + ProfitPerBag[1] * x_V, GRB.MAXIMIZE)\n\n# Solve\nmodel.optimize()\n\n# Output result\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value:\", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    print(\"Model status:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 208.0
+    }
+  },
+  {
+    "category": "Workforce Management",
+    "name": "Post Office Staff Scheduling",
+    "source": "ReSocratic index 82 (also 289)",
+    "description": "The number of employees needed in a post office varies depending on the day of the week: Monday 15, Tuesday 13, Wednesday 15, Thursday 18, Friday 14, Saturday 16 and Sunday 10. Employees work five consecutive days and have the next two days off. It becomes necessary to organize groups of employees to work in different shifts, so that the number of employees required is satisfied every day of the week. The objective is to employ the minimum number of workers.",
+    "solution": {
+      "CG": {
+        "description": "The number of employees needed in a post office varies depending on the day of the week: Monday 15, Tuesday 13, Wednesday 15, Thursday 18, Friday 14, Saturday 16 and Sunday 10. Employees work five consecutive days and have the next two days off. It becomes necessary to organize groups of employees to work in different shifts, so that the number of employees required is satisfied every day of the week. The objective is to employ the minimum number of workers.",
+        "parameters": {
+          "Days": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of days in the planning horizon (days of the week)"
+          },
+          "Demand": {
+            "shape": [
+              "Days"
+            ],
+            "type": "integer",
+            "definition": "Required number of employees for each day of the week (Monday through Sunday)"
+          },
+          "WorkDaysConsecutive": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of consecutive days each employee works"
+          },
+          "OffDays": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of consecutive days off following the working block"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total number of employees.",
+          "formulation": "$\\displaystyle \\min\\; \\sum_{d=1}^{\\mathrm{Days}} \\mathrm{Start}_d$",
+          "direction": "minimize",
+          "code": "del.setObjective(quicksum(Start[d] for d in range(Days)), GRB.MINIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For each day of the week, the total number of employees working that day (the sum of employees from all start-day groups who are scheduled to work on that day, taking into account cyclic wrap-around) must be at least the demand for that day",
+            "formulation": "\\text{For each day } t=1,\\dots,\\text{Days}:\\qquad \\sum_{s=1}^{\\text{Days}} x_s\\cdot \\mathbf{1}\\big( ((t-s+\\text{Days})\\bmod\\text{Days}) < \\text{WorkDaysConsecutive}\\big) \\;\\ge\\; \\text{Demand}_t.",
+            "code": "for t in range(Days):\n    model.addConstr(\n        sum(Start[s] for s in range(Days) if ((t - s + Days) % Days) < WorkDaysConsecutive)\n        >= Demand[t],\n        name=f\"Constraint_0_day_{t+1}\"\n    )",
+            "role_in_objective": "The decision variables x_s are summed in the objective to minimize the total number of employees: minimize \\sum_{s=1}^{\\text{Days}} x_s."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "If an employee group is defined by the day they start work, an employee who starts on day s works exactly WorkDaysConsecutive consecutive days (s, s+1, ..., s+WorkDaysConsecutive-1 modulo Days) and is off for the following OffDays days",
+            "formulation": "Constraint_1: Let A_{s,d} be the indicator that an employee who starts on day s works on day d. Enforce the work/off pattern by\n\\\\forall s=1,\\dots,\\text{Days},\\; \\forall d=1,\\dots,\\text{Days}:\\\\\nA_{s,d}=\\begin{cases}1&\\text{if }((d-s)\\bmod\\text{Days})\\in\\{0,\\dots,\\text{WorkDaysConsecutive}-1\\},\\\\0&\\text{otherwise.}\\end{cases}\n\nEquivalently, for each start s the employee works exactly WorkDaysConsecutive consecutive days (modulo Days):\n\\\\forall s:\\;\\sum_{d=1}^{\\text{Days}} A_{s,d}=\\text{WorkDaysConsecutive},\n\\\\text{and }A_{s,d}=1\\ \\text{exactly for }d\\in\\{s,s+1,\\dots,s+\\text{WorkDaysConsecutive}-1\\}\\;({\\rm mod\\; Days}).",
+            "code": "for s in range(Days):\n    for d in range(Days):\n        if ((d - s) % Days) < WorkDaysConsecutive:\n            model.addConstr(A[s, d] == 1)\n        else:\n            model.addConstr(A[s, d] == 0)",
+            "role_in_objective": "The x_s variables count employees starting on each day; the objective is to minimize the total employees \\sum_{s=1}^{\\text{Days}} x_s."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "WorkDaysConsecutive + OffDays = Days (consistency of the weekly rotation)",
+            "formulation": "Constraint_2: $\\text{WorkDaysConsecutive} + \\text{OffDays} = \\text{Days}$",
+            "code": "model.addConstr(WorkDaysConsecutive + OffDays == Days, name=\"Constraint_2\")",
+            "role_in_objective": "Structural consistency constraint ensuring that the sum of consecutive work days and consecutive off days equals the planning horizon (the week). It ensures valid rotations but does not directly alter the objective value (minimum number of employees) except by restricting feasible schedules."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "The number of employees assigned to start on each day must be an integer and non‑negative",
+            "formulation": "Constraint_3:\\quad x_d \\in \\mathbb{Z}_{\\ge 0}\\quad\\forall d = 1,\\ldots,\\text{Days}.",
+            "code": "for d in range(Days):\n    model.addConstr(x_d[d] >= 0, name=f\"Constraint_3_nonneg_start_day_{d}\")",
+            "role_in_objective": "These integer, non‑negative start-count variables determine the workforce size; the objective minimizes the total employees \\sum_{d=1}^{\\text{Days}} x_d."
+          },
+          {
+            "name": "Constraint_4",
+            "description": "The total number of employed workers equals the sum of employees assigned to start on each day (this total is the quantity to be minimized)",
+            "formulation": "Constraint_4: \\displaystyle \\text{TotalEmployees} \\\\ = \\\\sum_{d=1}^{\\text{Days}} \\text{Start}_d",
+            "code": "model.addConstr(TotalEmployees == sum(Start[d] for d in range(Days)))",
+            "role_in_objective": "Minimize TotalEmployees, the total number of employed workers (TotalEmployees is constrained to equal the sum of Start_d over all days)."
+          },
+          {
+            "name": "Constraint_5",
+            "description": "All demand values must be satisfied for every day (no day may have fewer scheduled workers than its Demand)",
+            "formulation": "\\text{Constraint\\_5 (Demand coverage):}\\\\\n\\qquad \\forall d \\in \\{1,\\dots,\\mathrm{Days}\\}: \\quad \\sum_{s=1}^{\\mathrm{Days}} a_{s,d}\\,x_s \\;\\ge\\; \\mathrm{Demand}_d,\\\\\n\\text{where }\\; a_{s,d}=\\begin{cases}1,&\\text{if }(d-s)\\bmod\\mathrm{Days} \\in \\{0,\\dots,\\mathrm{WorkDaysConsecutive}-1\\},\\\\0,&\\text{otherwise.}\\end{cases}",
+            "code": "for d in range(Days):\n    expr = 0\n    for s in range(Days):\n        # employee starting on day s works on day d if (d-s) mod Days in {0,...,WorkDaysConsecutive-1}\n        if (d - s) % Days < WorkDaysConsecutive:\n            expr += Start[s]\n    model.addConstr(expr >= Demand[d], name=f\"Constraint_5_day_{d+1}\")",
+            "role_in_objective": "The x_s variables determine the staffing levels; the objective minimizes the total employees \\sum_{s} x_s while satisfying Constraint_5."
+          }
+        ],
+        "variables": {
+          "x_s": {
+            "shape": [
+              "Days"
+            ],
+            "definition": "Number of employees whose work block (WorkDaysConsecutive consecutive work days followed by OffDays off) starts on day s (indexing days 1..Days cyclically).",
+            "type": "integer (nonnegative)",
+            "role_in_objective": "Each x_s contributes to the total employed workers; the objective minimizes the sum over s of x_s.",
+            "related_constraints": "Constraint_0 (daily coverage of demand)"
+          },
+          "WorkDaysConsecutive": {
+            "shape": [],
+            "definition": "Number of consecutive days each employee works (parameter defining the rotation length of work days).",
+            "type": "integer",
+            "role_in_objective": "Parameter that fixes the length of the working block in the weekly rotation; not a decision variable for optimization of staff count.",
+            "related_constraints": "Constraint_2 (consistency of weekly rotation)"
+          },
+          "OffDays": {
+            "shape": [],
+            "definition": "Number of consecutive days off following the working block (parameter defining the rotation length of off days).",
+            "type": "integer",
+            "role_in_objective": "Parameter that fixes the length of the off-block in the weekly rotation; not a decision variable for optimization of staff count.",
+            "related_constraints": "Constraint_2 (consistency of weekly rotation)"
+          },
+          "Days": {
+            "shape": [],
+            "definition": "Total number of days in the planning horizon (the length of the week, typically 7).",
+            "type": "integer",
+            "role_in_objective": "Parameter representing the planning horizon length; used to enforce that work+off spans the whole week.",
+            "related_constraints": "Constraint_2 (consistency of weekly rotation)"
+          },
+          "x_d": {
+            "shape": [
+              "Days"
+            ],
+            "definition": "Number of employees who begin their WorkDaysConsecutive-day work block on day d (for each d = 1..Days).",
+            "type": "integer",
+            "role_in_objective": "Decision variable representing counts of new work-block starts; the total number of employed workers is the sum over d of x_d and is minimized.",
+            "related_constraints": "Daily demand coverage constraints (ensure that the employees starting on each day provide enough workers on each calendar day to meet Demand), shift-cycle feasibility constraints"
+          },
+          "Start": {
+            "shape": [
+              "Days"
+            ],
+            "definition": "Number of employees whose 5-consecutive-day work block starts on day d (for each day d = 1..Days, e.g. Monday..Sunday).",
+            "type": "integer",
+            "role_in_objective": "Contributes to the total workforce; the objective minimizes the sum of these variables across all start days.",
+            "related_constraints": "Daily coverage constraints that ensure demand is met each day by employees whose start day implies they work that day; constraints enforcing the 5-on/2-off work pattern."
+          },
+          "TotalEmployees": {
+            "shape": [],
+            "definition": "Total number of employed workers (scalar).",
+            "type": "integer",
+            "role_in_objective": "Objective variable to be minimized; equals the sum of Start_d over all days by Constraint_4.",
+            "related_constraints": "Constraint_4 (equality linking TotalEmployees to sum of Start_d)."
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\n# Load data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters (expecting integers and list for Demand)\nDays = int(data[\"Days\"])\nDemand = data[\"Demand\"]\nWorkDaysConsecutive = int(data[\"WorkDaysConsecutive\"])\nOffDays = int(data[\"OffDays\"])\n\n# Basic validation\nif len(Demand) != Days:\n    raise ValueError(f\"Length of Demand ({len(Demand)}) does not match Days ({Days}).\")\nif WorkDaysConsecutive + OffDays != Days:\n    raise ValueError(\"WorkDaysConsecutive + OffDays must equal Days for the described schedule.\")\n\n# Create model\nmodel = Model(\"PostOfficeStaffing\")\n\n# Decision variables: number of employees starting on each day (0..Days-1)\nStart = model.addVars(range(Days), vtype=GRB.INTEGER, lb=0, name=\"Start\")\n\n# Optional: total employees variable (not strictly necessary, but convenient)\nTotalEmployees = model.addVar(vtype=GRB.INTEGER, lb=0, name=\"TotalEmployees\")\nmodel.addConstr(TotalEmployees == quicksum(Start[d] for d in range(Days)), name=\"TotalEmployeesDef\")\n\n# Coverage constraints: for each day t, sum of starters who are working that day >= demand\nfor t in range(Days):\n    model.addConstr(\n        quicksum(\n            Start[s]\n            for s in range(Days)\n            if ((t - s) % Days) < WorkDaysConsecutive\n        ) >= Demand[t],\n        name=f\"Cover_Day_{t}\"\n    )\n\n# Objective: minimize total employees\nmodel.setObjective(TotalEmployees, GRB.MINIMIZE)\n\n# Optimize\nmodel.optimize()\n\n# Output results\nif model.status == GRB.OPTIMAL:\n    opt_val = model.objVal\n    print(\"Optimal Objective Value:\", opt_val)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(opt_val))\nelse:\n    # write the status code if not optimal\n    print(\"Model status:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 22.0
+    }
+  },
+  {
+    "category": "Selection",
+    "name": "Employee Hiring Selection (IP)",
+    "source": "IndustryOR (Easy, IP)",
+    "description": "A company wants to hire new employees for their team. The salary requirements of candidates A, B, C, D, and E are $8100, $20000, $21000, $3000, and $8000 respectively. They need to decide whether to hire each candidate. The team wants to minimize the total amount paid to the candidates.\n\nThey want to hire a maximum of 3 new employees.\n\nThe team has a limited budget of $35,000. They need to ensure that the total payment to the selected candidates does not exceed the budget.\n\nThe qualifications of the five candidates are as follows:\nCandidate A: Bachelor's degree;\nCandidate B: Master's degree;\nCandidate C: PhD degree;\nCandidate D: No degree;\nCandidate E: No degree.\nThey will select at least one candidate with a master's or PhD degree.\n\nThe work experience of the five candidates is as follows:\nCandidate A: 3 years of work experience;\nCandidate B: 10 years of work experience;\nCandidate C: 4 years of work experience;\nCandidate D: 3 years of work experience;\nCandidate E: 7 years of work experience.\nThey want the total work experience of the selected candidates to be at least 12 years.\n\nDue to the similar professional skills of candidates A and E, the company will choose at most one of them.\n\nThey will hire at least 2 new employees.",
+    "solution": {
+      "CG": {
+        "description": "A company wants to hire new employees for their team. The salary requirements of candidates A, B, C, D, and E are $8100, $20000, $21000, $3000, and $8000 respectively. They need to decide whether to hire each candidate. The team wants to minimize the total amount paid to the candidates.\n\nThey want to hire a maximum of 3 new employees.\n\nThe team has a limited budget of $35,000. They need to ensure that the total payment to the selected candidates does not exceed the budget.\n\nThe qualifications of the five candidates are as follows:\nCandidate A: Bachelor's degree;\nCandidate B: Master's degree;\nCandidate C: PhD degree;\nCandidate D: No degree;\nCandidate E: No degree.\nThey will select at least one candidate with a master's or PhD degree.\n\nThe work experience of the five candidates is as follows:\nCandidate A: 3 years of work experience;\nCandidate B: 10 years of work experience;\nCandidate C: 4 years of work experience;\nCandidate D: 3 years of work experience;\nCandidate E: 7 years of work experience.\nThey want the total work experience of the selected candidates to be at least 12 years.\n\nDue to the similar professional skills of candidates A and E, the company will choose at most one of them.\n\nThey will hire at least 2 new employees.",
+        "parameters": {
+          "N": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of candidates"
+          },
+          "Salary": {
+            "shape": [
+              "N"
+            ],
+            "type": "integer",
+            "definition": "Salary requirement (USD) for each candidate in order A, B, C, D, E"
+          },
+          "Budget": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Total budget available for hiring (USD)"
+          },
+          "MinHires": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Minimum number of candidates to hire"
+          },
+          "MaxHires": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum number of candidates to hire"
+          },
+          "DegreeCode": {
+            "shape": [
+              "N"
+            ],
+            "type": "integer",
+            "definition": "Encoded qualification level for each candidate (0 = No degree, 1 = Bachelor's, 2 = Master's, 3 = PhD) in order A, B, C, D, E"
+          },
+          "HasMastersOrPhD": {
+            "shape": [
+              "N"
+            ],
+            "type": "binary",
+            "definition": "Indicator for each candidate whether they have a master's or PhD degree (1 if yes, 0 otherwise) in order A, B, C, D, E"
+          },
+          "MinAdvancedDegreeHires": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Minimum number of hired candidates who must have a master's or PhD degree"
+          },
+          "Experience": {
+            "shape": [
+              "N"
+            ],
+            "type": "integer",
+            "definition": "Years of work experience for each candidate in order A, B, C, D, E"
+          },
+          "MinTotalExperience": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Minimum total years of work experience required across selected candidates"
+          },
+          "NumSimilarPairs": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of candidate pairs that cannot both be hired due to similar skills"
+          },
+          "SimilarPairs": {
+            "shape": [
+              "NumSimilarPairs",
+              2
+            ],
+            "type": "integer",
+            "definition": "Pairs of candidate indices that cannot both be hired (at most one). Here, candidates A and E (indices 1 and 5)"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total amount paid to the selected candidates.",
+          "formulation": "$\\sum_{i=1}^{N} \\text{Salary}_i \\, x_i$",
+          "direction": "minimize",
+          "code": "model.setObjective(quicksum(Salary[i] * x[i] for i in range(N)), GRB.MINIMIZE)"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Introduce a binary decision variable for each candidate indicating whether they are hired (0 = not hired, 1 = hired), with 0 <= x_i <= 1 and x_i integer/binary",
+            "formulation": "Constraint_0: \\quad x_i \\in \\{0,1\\}, \\; i = 1,\\dots,N. \\quad \\text{Equivalently, } 0 \\le x_i \\le 1, \\; x_i \\in \\mathbb{Z}, \\; i = 1,\\dots,N.",
+            "code": "for i in range(N):\n    model.addConstr(x[i] >= 0)\n    model.addConstr(x[i] <= 1)",
+            "role_in_objective": "Defines the binary selection variables that determine which candidates contribute to the total salary cost minimized by the objective."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "The total number of candidates hired must be at least MinHires",
+            "formulation": "Constraint_1: \\; \\sum_{i=1}^{N} x_i \\geq \\mathrm{MinHires}",
+            "code": "model.addConstr(sum(x[i] for i in range(N)) >= MinHires, name=\"Constraint_1\")",
+            "role_in_objective": "Feasibility constraint that may force hiring at least MinHires candidates, thereby influencing the minimum achievable total salary cost"
+          },
+          {
+            "name": "Constraint_2",
+            "description": "The total number of candidates hired must not exceed MaxHires",
+            "formulation": "Constraint_2: \\sum_{i=1}^{N} x_i \\leq \\text{MaxHires}",
+            "code": "model.addConstr(sum(x[i] for i in range(N)) <= MaxHires, name=\"Constraint_2\")",
+            "role_in_objective": "This constraint limits the feasible solutions to hiring at most MaxHires candidates; the objective still minimizes total salary across hired candidates."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "The total salary of hired candidates must not exceed Budget",
+            "formulation": "Constraint_3: \\sum_{i=1}^{N} \\text{Salary}_i \\, x_i \\le \\text{Budget}",
+            "code": "model.addConstr(sum(Salary[i] * x[i] for i in range(N)) <= Budget, name=\"Constraint_3\")",
+            "role_in_objective": "Feasibility constraint ensuring the minimized total salary does not exceed the available Budget."
+          },
+          {
+            "name": "Constraint_4",
+            "description": "At least MinAdvancedDegreeHires of the hired candidates must have a master's or PhD degree",
+            "formulation": "\\text{Constraint\\_4:} \\quad \\sum_{i=1}^{N} \\mathrm{HasMastersOrPhD}_{i} \\, x_{i} \\;\\ge\\; \\mathrm{MinAdvancedDegreeHires}",
+            "code": "model.addConstr(sum(HasMastersOrPhD[i] * x[i] for i in range(N)) >= MinAdvancedDegreeHires, name=\"Constraint_4\")",
+            "role_in_objective": "Feasibility constraint; it ensures at least a specified number of advanced-degree hires and indirectly affects the objective by restricting the feasible set."
+          },
+          {
+            "name": "Constraint_5",
+            "description": "The total years of work experience of the hired candidates must be at least MinTotalExperience",
+            "formulation": "Constraint_5: \\sum_{i=1}^{N} \\text{Experience}_i \\, x_i \\ge \\text{MinTotalExperience}",
+            "code": "model.addConstr(sum(Experience[i] * x[i] for i in range(N)) >= MinTotalExperience, name=\"Constraint_5\")",
+            "role_in_objective": "This constraint does not enter the objective directly; it restricts the feasible set to solutions with sufficient total experience."
+          },
+          {
+            "name": "Constraint_6",
+            "description": "For each pair listed in SimilarPairs (e.g., A and E), at most one of the two candidates can be hired",
+            "formulation": "x_i + x_j \\le 1, \\quad \\forall\\,(i,j) \\in \\mathrm{SimilarPairs}.",
+            "code": "for k in range(NumSimilarPairs):\n    i = SimilarPairs[k][0] - 1  # convert 1-based index to 0-based for Python lists\n    j = SimilarPairs[k][1] - 1  # convert 1-based index to 0-based for Python lists\n    model.addConstr(x[i] + x[j] <= 1)",
+            "role_in_objective": "This constraint restricts the feasible set by preventing simultaneous hiring of similar candidates; it does not directly alter the objective function but influences which combinations of x are feasible."
+          }
+        ],
+        "variables": {
+          "x": {
+            "shape": [
+              "N"
+            ],
+            "definition": "Binary hire decision for each candidate i (x_i = 1 if candidate i is hired; 0 otherwise)",
+            "type": "binary",
+            "role_in_objective": "Used to compute total salary cost in the objective: minimize \\sum_{i=1}^N \\text{Salary}_i \\, x_i",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "x_i": {
+            "shape": [
+              "N"
+            ],
+            "definition": "Hiring decision for each candidate i (x_i = 1 if candidate i is hired, 0 otherwise)",
+            "type": "binary",
+            "role_in_objective": "Determines which candidates contribute to the total salary cost minimized in the objective (\\sum_i Salary_i x_i).",
+            "related_constraints": "Constraint_3"
+          }
+        }
+      },
+      "code": "\nimport os\nimport numpy as np\nimport json \nfrom gurobipy import Model, GRB, quicksum\n\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n\n\n\n### Define the parameters\n\nN = data[\"N\"] # shape: [], definition: Number of candidates\n\nSalary = data[\"Salary\"] # shape: ['N'], definition: Salary requirement (USD) for each candidate in order A, B, C, D, E\n\nBudget = data[\"Budget\"] # shape: [], definition: Total budget available for hiring (USD)\n\nMinHires = data[\"MinHires\"] # shape: [], definition: Minimum number of candidates to hire\n\nMaxHires = data[\"MaxHires\"] # shape: [], definition: Maximum number of candidates to hire\n\nDegreeCode = data[\"DegreeCode\"] # shape: ['N'], definition: Encoded qualification level for each candidate (0 = No degree, 1 = Bachelor's, 2 = Master's, 3 = PhD) in order A, B, C, D, E\n\nHasMastersOrPhD = data[\"HasMastersOrPhD\"] # shape: ['N'], definition: Indicator for each candidate whether they have a master's or PhD degree (1 if yes, 0 otherwise) in order A, B, C, D, E\n\nMinAdvancedDegreeHires = data[\"MinAdvancedDegreeHires\"] # shape: [], definition: Minimum number of hired candidates who must have a master's or PhD degree\n\nExperience = data[\"Experience\"] # shape: ['N'], definition: Years of work experience for each candidate in order A, B, C, D, E\n\nMinTotalExperience = data[\"MinTotalExperience\"] # shape: [], definition: Minimum total years of work experience required across selected candidates\n\nNumSimilarPairs = data[\"NumSimilarPairs\"] # shape: [], definition: Number of candidate pairs that cannot both be hired due to similar skills\n\nSimilarPairs = data[\"SimilarPairs\"] # shape: ['NumSimilarPairs', 2], definition: Pairs of candidate indices that cannot both be hired (at most one). Here, candidates A and E (indices 1 and 5)\n\n\n\n### Define the variables\n\nx = model.addVars(N, vtype=GRB.BINARY, name=\"x\")\n\nx_i = model.addVars(N, vtype=GRB.BINARY, name=\"x_i\")\n\n\n\n### Define the constraints\n\nfor i in range(N):\n    model.addConstr(x[i] >= 0)\n    model.addConstr(x[i] <= 1)\nmodel.addConstr(sum(x[i] for i in range(N)) >= MinHires, name=\"Constraint_1\")\nmodel.addConstr(sum(x[i] for i in range(N)) <= MaxHires, name=\"Constraint_2\")\nmodel.addConstr(sum(Salary[i] * x[i] for i in range(N)) <= Budget, name=\"Constraint_3\")\nmodel.addConstr(sum(HasMastersOrPhD[i] * x[i] for i in range(N)) >= MinAdvancedDegreeHires, name=\"Constraint_4\")\nmodel.addConstr(sum(Experience[i] * x[i] for i in range(N)) >= MinTotalExperience, name=\"Constraint_5\")\nfor k in range(NumSimilarPairs):\n    i = SimilarPairs[k][0] - 1  # convert 1-based index to 0-based for Python lists\n    j = SimilarPairs[k][1] - 1  # convert 1-based index to 0-based for Python lists\n    model.addConstr(x[i] + x[j] <= 1)\n\n\n### Define the objective\n\nmodel.setObjective(quicksum(Salary[i] * x[i] for i in range(N)), GRB.MINIMIZE)\n\n\n### Optimize the model\n\nmodel.optimize()\n\n\n\n### Output optimal objective value\n\nprint(\"Optimal Objective Value: \", model.objVal)\n\n\nif model.status == GRB.OPTIMAL:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\n    print(\"Optimal Objective Value: \", model.objVal)\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(model.status)\n",
+      "ans": 23000.0
+    }
+  },
+  {
+    "category": "Sizing",
+    "name": "Glass Pane Production Sizing",
+    "source": "ReSocratic index 189 (also NL4LP #11)",
+    "description": "A glass factory makes two types of glass panes: a regular glass pane and a tempered glass pane. Both require time on a heating and cooling machine. Both machines are available for a maximum of 300 minutes per day. It takes 3 minutes in the heating machine and 5 minutes in the cooling machine to make one regular glass pane. It takes 5 minutes in the heating machine and 8 minutes in the cooling machine to make one tempered glass pane. The profit per pane of regular glass is $8 and the profit per pane of tempered glass is $10. After solve the optimal quantity of panes of each glass type should the factory make, finally only answer what is the maximum profit.",
+    "solution": {
+      "CG": {
+        "description": "A glass factory makes two types of glass panes: a regular glass pane and a tempered glass pane. Both require time on a heating and cooling machine. Both machines are available for a maximum of 300 minutes per day. It takes 3 minutes in the heating machine and 5 minutes in the cooling machine to make one regular glass pane. It takes 5 minutes in the heating machine and 8 minutes in the cooling machine to make one tempered glass pane. The profit per pane of regular glass is $8 and the profit per pane of tempered glass is $10. After solve the optimal quantity of panes of each glass type should the factory make, finally only answer what is the maximum profit.",
+        "parameters": {
+          "NumProducts": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of glass pane types produced (regular and tempered)"
+          },
+          "NumMachines": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of machines involved in production (heating and cooling)"
+          },
+          "MachineCapacity": {
+            "shape": [
+              "NumMachines"
+            ],
+            "type": "integer",
+            "definition": "Available time (minutes per day) on each machine; order: [heating, cooling]"
+          },
+          "ProcessingTime": {
+            "shape": [
+              "NumMachines",
+              "NumProducts"
+            ],
+            "type": "integer",
+            "definition": "Processing time (minutes per pane) required on each machine for each product; rows: [heating, cooling], columns: [regular, tempered]"
+          },
+          "ProfitPerPane": {
+            "shape": [
+              "NumProducts"
+            ],
+            "type": "integer",
+            "definition": "Profit (USD) per pane for each product; order: [regular, tempered]"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total profit",
+          "formulation": "$8\\,x_{reg} + 10\\,x_{temp}$",
+          "direction": "maximize",
+          "code": "model.setObjective(8 * x_reg + 10 * x_temp, GRB.MAXIMIZE)"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Heating machine capacity: 3 * (quantity of regular panes) + 5 * (quantity of tempered panes) <= 300 minutes per day",
+            "formulation": "\\text{Constraint\\_0: } 3\\,x_{\\mathrm{reg}} + 5\\,x_{\\mathrm{temp}} \\le 300",
+            "code": "model.addConstr(ProcessingTime[0][0] * x_reg + ProcessingTime[0][1] * x_temp <= MachineCapacity[0], name=\"Constraint_0\")",
+            "role_in_objective": "Feasibility constraint limiting production by heating machine capacity; does not directly contribute to the profit value"
+          },
+          {
+            "name": "Constraint_1",
+            "description": "Cooling machine capacity: 5 * (quantity of regular panes) + 8 * (quantity of tempered panes) <= 300 minutes per day",
+            "formulation": "Constraint_1: \\; 5 \\, x_{R} + 8 \\, x_{T} \\le 300",
+            "code": "model.addConstr(ProcessingTime[1][0] * x_reg + ProcessingTime[1][1] * x_temp <= MachineCapacity[1], name=\"Constraint_1\")",
+            "role_in_objective": "This constraint restricts feasible production plans by limiting total cooling machine time; the decision variables x_{R} and x_{T} appear in the profit maximization objective 8 x_{R} + 10 x_{T}."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Quantity of regular panes produced >= 0",
+            "formulation": "x_{\\text{regular}} \\ge 0",
+            "code": "model.addConstr(x_regular >= 0, name=\"Constraint_2\")",
+            "role_in_objective": "Feasibility constraint ensuring nonnegative production; it does not enter the objective directly but restricts the feasible region for profit maximization."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Quantity of tempered panes produced >= 0",
+            "formulation": "\\text{Constraint\\_3: } x_T \\ge 0",
+            "code": "model.addConstr(x_T >= 0, name=\"Constraint_3\")",
+            "role_in_objective": "Feasibility constraint ensuring the tempered production variable is nonnegative; it restricts the domain and does not directly alter the profit function."
+          }
+        ],
+        "variables": {
+          "x_reg": {
+            "shape": [],
+            "definition": "Number of regular glass panes produced per day (nonnegative integer)",
+            "type": "integer",
+            "role_in_objective": "Contributes to profit with coefficient 8 in the objective: maximize 8 x_reg + 10 x_temp",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "x_temp": {
+            "shape": [],
+            "definition": "Number of tempered glass panes produced per day (nonnegative integer)",
+            "type": "integer",
+            "role_in_objective": "Contributes to profit with coefficient 10 in the objective: maximize 8 x_reg + 10 x_temp",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "x_{R}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Number of regular glass panes produced per day",
+            "type": "nonnegative integer",
+            "role_in_objective": "Contributes 8 \\times x_{R} to the profit",
+            "related_constraints": "Constraint_1"
+          },
+          "x_{T}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Number of tempered glass panes produced per day",
+            "type": "nonnegative integer",
+            "role_in_objective": "Contributes 10 \\times x_{T} to the profit",
+            "related_constraints": "Constraint_1"
+          },
+          "x_{regular}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Number of regular glass panes produced per day",
+            "type": "integer (nonnegative)",
+            "role_in_objective": "Contributes to total profit via ProfitPerPane[regular]",
+            "related_constraints": [
+              "Constraint_2 (Nonnegativity of regular panes)"
+            ]
+          },
+          "x_T": {
+            "shape": [],
+            "definition": "Quantity of tempered glass panes produced per day",
+            "type": "continuous, nonnegative (decision variable)",
+            "role_in_objective": "Contributes $10 profit per pane to the objective (profit maximization).",
+            "related_constraints": [
+              "Constraint_3: Nonnegativity of tempered production"
+            ]
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB\n\n# Create model\nmodel = Model(\"OptimizationProblem\")\n\n# Load data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters\nNumProducts = data[\"NumProducts\"]  # Not strictly needed below but kept for completeness\nNumMachines = data[\"NumMachines\"]  # Not strictly needed below but kept for completeness\nMachineCapacity = data[\"MachineCapacity\"]\nProcessingTime = data[\"ProcessingTime\"]\nProfitPerPane = data[\"ProfitPerPane\"]\n\n# Decision variables: number of regular and tempered panes (nonnegative integers)\nx_reg = model.addVar(vtype=GRB.INTEGER, lb=0, name=\"x_reg\")\nx_temp = model.addVar(vtype=GRB.INTEGER, lb=0, name=\"x_temp\")\n\n# Constraints: machine time capacities\nmodel.addConstr(ProcessingTime[0][0] * x_reg + ProcessingTime[0][1] * x_temp <= MachineCapacity[0], name=\"HeatingCapacity\")\nmodel.addConstr(ProcessingTime[1][0] * x_reg + ProcessingTime[1][1] * x_temp <= MachineCapacity[1], name=\"CoolingCapacity\")\n\n# Objective: maximize profit\nmodel.setObjective(ProfitPerPane[0] * x_reg + ProfitPerPane[1] * x_temp, GRB.MAXIMIZE)\n\n# Optimize\nmodel.optimize()\n\n# Output\nif model.status == GRB.OPTIMAL:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\n    print(\"Optimal Objective Value: \", model.objVal)\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 480.0
+    }
+  },
+  {
+    "category": "Routing",
+    "name": "Coal Mine Transportation Routing",
+    "source": "IndustryOR (Easy, LP)",
+    "description": "There are two coal mines, A and B, with monthly coal supplies of at least 80 tons and 100 tons, respectively. They are responsible for supplying coal to three residential areas, which require 55 tons, 75 tons, and 50 tons of coal per month, respectively. The distances between mine A and these three residential areas are 10 kilometers, 5 kilometers, and 6 kilometers. The distances between mine B and these three residential areas are 4 kilometers, 8 kilometers, and 15 kilometers. How should these two coal mines distribute the coal to the three residential areas to minimize the ton-kilometers of transportation? Finally only answer what is the minimum total ton-kilometers of transportation.",
+    "solution": {
+      "CG": {
+        "description": "There are two coal mines, A and B, with monthly coal supplies of at least 80 tons and 100 tons, respectively. They are responsible for supplying coal to three residential areas, which require 55 tons, 75 tons, and 50 tons of coal per month, respectively. The distances between mine A and these three residential areas are 10 kilometers, 5 kilometers, and 6 kilometers. The distances between mine B and these three residential areas are 4 kilometers, 8 kilometers, and 15 kilometers. How should these two coal mines distribute the coal to the three residential areas to minimize the ton-kilometers of transportation? Finally only answer what is the minimum total ton-kilometers of transportation.",
+        "parameters": {
+          "NumMines": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of coal mines"
+          },
+          "NumAreas": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of residential areas"
+          },
+          "Supply": {
+            "shape": [
+              "NumMines"
+            ],
+            "type": "integer",
+            "definition": "Monthly coal supply (tons) available at each mine"
+          },
+          "Demand": {
+            "shape": [
+              "NumAreas"
+            ],
+            "type": "integer",
+            "definition": "Monthly coal demand (tons) for each residential area"
+          },
+          "Distance": {
+            "shape": [
+              "NumMines",
+              "NumAreas"
+            ],
+            "type": "integer",
+            "definition": "Distance (km) from each mine to each residential area"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total ton-kilometers of transporting coal from the mines to the residential areas.",
+          "formulation": "$\\sum_{i=1}^{\\text{NumMines}} \\sum_{j=1}^{\\text{NumAreas}} \\text{Distance}_{ij} \\, x_{ij}$",
+          "direction": "minimize",
+          "code": "model.setObjective(quicksum(Distance[i][j] * x[i, j] for i in range(NumMines) for j in range(NumAreas)), GRB.MINIMIZE)"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For each residential area, the total coal received from both mines must exactly equal its monthly demand",
+            "formulation": "\\forall j \\in \\{1,\\dots, \\mathrm{NumAreas}\\}: \\quad \\sum_{i=1}^{\\mathrm{NumMines}} x_{ij} = \\mathrm{Demand}_j",
+            "code": "for j in range(NumAreas):\n    model.addConstr(sum(x[i, j] for i in range(NumMines)) == Demand[j])",
+            "role_in_objective": "This constraint enforces exact demand fulfillment at each area; it restricts the feasible set but does not directly contribute to the objective value."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "For each mine, the total coal shipped to all residential areas must not exceed its available monthly supply",
+            "formulation": "Constraint_1: \\sum_{j=1}^{\\text{NumAreas}} x_{ij} \\le \\text{Supply}_i, \\quad \\forall\\ i = 1,\\dots,\\text{NumMines}.",
+            "code": "for i in range(NumMines):\n    model.addConstr(sum(x[i, j] for j in range(NumAreas)) <= Supply[i], name=f\"Constraint_1_mine_{i}\")",
+            "role_in_objective": "Enforces mine-level supply capacity; it does not enter the objective directly but restricts the feasible region for minimizing total ton-kilometers."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Coal shipped from any mine to any residential area must be non-negative",
+            "formulation": "x_{ij} \\ge 0, \\quad \\forall i \\in \\{1,\\ldots, \\text{NumMines}\\},\\ \\forall j \\in \\{1,\\ldots, \\text{NumAreas}\\}",
+            "code": "for i in range(NumMines):\n    for j in range(NumAreas):\n        model.addConstr(x[i, j] >= 0)",
+            "role_in_objective": "Ensures shipments used in the objective are physically meaningful and prevents the optimizer from exploiting negative flows; the objective sums Distance_{ij} * x_{ij} over all routes."
+          }
+        ],
+        "variables": {
+          "x": {
+            "shape": [
+              "NumMines",
+              "NumAreas"
+            ],
+            "definition": "Amount of coal shipped from mine i to residential area j (tons)",
+            "type": "nonnegative real",
+            "role_in_objective": "Appears linearly multiplied by Distance_{ij} in the objective to minimize total ton-kilometers: min \\sum_{i=1}^{NumMines} \\sum_{j=1}^{NumAreas} Distance_{ij} \\, x_{ij}",
+            "related_constraints": [
+              "Constraint_0: Demand satisfaction for each residential area"
+            ]
+          },
+          "x_{ij}": {
+            "shape": [
+              "NumMines",
+              "NumAreas"
+            ],
+            "definition": "Amount of coal (tons per month) shipped from mine i to residential area j",
+            "type": "continuous, nonnegative",
+            "role_in_objective": "Shipment quantities weighted by distances to minimize total ton-kilometers: \\min \\sum_{i=1}^{\\text{NumMines}} \\sum_{j=1}^{\\text{NumAreas}} \\text{Distance}_{ij} \\, x_{ij}",
+            "related_constraints": [
+              "Constraint_1 (mine supply capacity)"
+            ]
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Define the parameters\nNumMines = data[\"NumMines\"]  # Number of coal mines\nNumAreas = data[\"NumAreas\"]  # Number of residential areas\nSupply = data[\"Supply\"]      # Monthly coal supply (tons) at each mine\nDemand = data[\"Demand\"]      # Monthly coal demand (tons) for each residential area\nDistance = data[\"Distance\"]  # Distance (km) from each mine to each residential area\n\n# Define the variables (nonnegative continuous variables)\nx = model.addVars(NumMines, NumAreas, lb=0, vtype=GRB.CONTINUOUS, name=\"x\")\n\n# Define the constraints\n# Meet demand at each residential area\nfor j in range(NumAreas):\n    model.addConstr(quicksum(x[i, j] for i in range(NumMines)) == Demand[j], name=f\"Demand_area_{j}\")\n\n# Do not exceed supply at each mine\nfor i in range(NumMines):\n    model.addConstr(quicksum(x[i, j] for j in range(NumAreas)) <= Supply[i], name=f\"Supply_mine_{i}\")\n\n# Define the objective: minimize total ton-kilometers\nmodel.setObjective(quicksum(Distance[i][j] * x[i, j] for i in range(NumMines) for j in range(NumAreas)), GRB.MINIMIZE)\n\n# Optimize the model\nmodel.optimize()\n\n# Output optimal objective value\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value: \", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    print(\"Optimization did not find an optimal solution. Status:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 1030.0
+    }
+  },
+  {
+    "category": "Inventory Management",
+    "name": "Pipe Wrench Production & Inventory Planning",
+    "source": "ReSocratic index 126 (also 176)",
+    "description": "Basel Tool and Die Company (BTD) manufactures large industrial pipe wrenches. Estimated demand over 6 months: Jan 370, Feb 430, Mar 380, Apr 450, May 520, Jun 440. With current labor force, BTD can produce ~420 pipe wrenches/month at $40/wrench (regular time). Up to 80 additional wrenches/month can be made at $45/wrench (overtime). Wrenches can be stored at $3/month/wrench. Starting inventory: 10 wrenches. Plan its production, including overtime, and inventory for the next 6 months. Minimize total production and inventory cost.",
+    "solution": {
+      "CG": {
+        "description": "Basel Tool and Die Company (BTD) manufactures large industrial pipe wrenches. Estimated demand over 6 months: Jan 370, Feb 430, Mar 380, Apr 450, May 520, Jun 440. With current labor force, BTD can produce ~420 pipe wrenches/month at $40/wrench (regular time). Up to 80 additional wrenches/month can be made at $45/wrench (overtime). Wrenches can be stored at $3/month/wrench. Starting inventory: 10 wrenches. Plan its production, including overtime, and inventory for the next 6 months. Minimize total production and inventory cost.",
+        "parameters": {
+          "NumMonths": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of planning periods (months) from January to June"
+          },
+          "Demand": {
+            "shape": [
+              "NumMonths"
+            ],
+            "type": "integer",
+            "definition": "Monthly demand for pipe wrenches from January to June"
+          },
+          "RegularCapacity": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum number of wrenches producible per month on regular time"
+          },
+          "OvertimeCapacity": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum number of additional wrenches producible per month on overtime"
+          },
+          "RegularUnitCost": {
+            "shape": [],
+            "type": "float",
+            "definition": "Production cost per wrench on regular time (USD per unit)"
+          },
+          "OvertimeUnitCost": {
+            "shape": [],
+            "type": "float",
+            "definition": "Production cost per wrench on overtime (USD per unit)"
+          },
+          "HoldingUnitCost": {
+            "shape": [],
+            "type": "float",
+            "definition": "Inventory holding cost per wrench per month (USD per unit per month)"
+          },
+          "StartingInventory": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Initial inventory of wrenches available at the start of January"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total production (regular and overtime) and inventory holding cost over the six-month planning horizon.",
+          "formulation": "$\\sum_{t=1}^{\\text{NumMonths}} \\left( \\text{RegularUnitCost}\\, R_t + \\text{OvertimeUnitCost}\\, O_t + \\text{HoldingUnitCost}\\, I_t \\right)$",
+          "direction": "minimize",
+          "code": "model.setObjective(quicksum(RegularUnitCost * R[t] + OvertimeUnitCost * O[t] + HoldingUnitCost * I[t] for t in range(NumMonths)), GRB.MINIMIZE)"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Inventory balance each month: ending inventory in month t equals beginning inventory from month t minus 1 plus regular-time production in month t plus overtime production in month t minus demand in month t",
+            "formulation": "I_t = I_{t-1} + R_t + O_t - \\mathrm{Demand}_t, \\quad \\forall t \\in \\{1,\\ldots,\\mathrm{NumMonths}\\}, \\quad I_0 = \\mathrm{StartingInventory}.",
+            "code": "model.addConstr(I[0] == StartingInventory + R[0] + O[0] - Demand[0])\nfor t in range(1, NumMonths):\n    model.addConstr(I[t] == I[t-1] + R[t] + O[t] - Demand[t])",
+            "role_in_objective": "This flow-balance constraint ties production and inventory decisions across months, ensuring demand fulfillment timing; while it has no direct cost term, it governs how much incurs production and holding costs in the objective."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "Initial inventory equals the given starting inventory at the start of January",
+            "formulation": "I_{0} = \\text{StartingInventory}",
+            "code": "model.addConstr(I_0 == StartingInventory, name=\"Constraint_1\")",
+            "role_in_objective": "Fixes the initial condition so the model cannot choose a fictitious initial inventory to reduce costs; it anchors the inventory flow that drives production and holding costs over the horizon"
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Regular-time production in any month cannot exceed the regular-time capacity",
+            "formulation": "\\text{Constraint\\_2 (Regular-time capacity):} \\quad R_t \\le \\text{RegularCapacity}, \\quad \\forall\\; t = 1, \\ldots, \\text{NumMonths}.",
+            "code": "for t in range(NumMonths):\n    model.addConstr(R[t] <= RegularCapacity)",
+            "role_in_objective": "This constraint limits the amount of low-cost (regular-time) production available each month, influencing the trade-off between regular production, overtime, and inventory to minimize total cost."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Overtime production in any month cannot exceed the overtime capacity",
+            "formulation": "\\text{Constraint\\_3: }\\quad O_t \\le \\text{OvertimeCapacity},\\quad \\forall\\, t \\in \\{1,\\ldots,\\text{NumMonths}\\}.",
+            "code": "for t in range(NumMonths):\n    model.addConstr(O_t[t] <= OvertimeCapacity, name=f\"Constraint_3[{t+1}]\")",
+            "role_in_objective": "This constraint does not add a cost term itself; it limits O_t, which carries the higher overtime unit cost in the objective."
+          },
+          {
+            "name": "Constraint_4",
+            "description": "No backlogging: ending inventory in each month must be nonnegative",
+            "formulation": "Constraint_4\\text{ (No backlogging): } I_t \\ge 0, \\quad \\forall\\ t = 1,\\dots,\\text{NumMonths}.",
+            "code": "for t in range(NumMonths):\n    model.addConstr(I[t] >= 0)",
+            "role_in_objective": "Prevents negative inventories (backlogging), thereby forcing demand to be met via production and positive inventory. This can increase holding and/or production (including overtime) costs but ensures feasibility without backorders."
+          },
+          {
+            "name": "Constraint_5",
+            "description": "Nonnegativity of production: regular-time production and overtime production in each month must be nonnegative",
+            "formulation": "Constraint_5:\\quad R_t \\ge 0,\\; O_t \\ge 0 \\quad \\forall\\, t \\in \\{1,\\dots,\\mathrm{NumMonths}\\}.",
+            "code": "for t in range(NumMonths):\n    model.addConstr(R[t] >= 0)\n    model.addConstr(O[t] >= 0)",
+            "role_in_objective": "Feasibility constraint ensuring production variables are nonnegative; it does not directly add cost but restricts the feasible values of cost-incurring production variables."
+          }
+        ],
+        "variables": {
+          "I": {
+            "shape": [
+              "NumMonths"
+            ],
+            "definition": "Ending inventory of wrenches at the end of month t",
+            "type": "nonnegative real",
+            "role_in_objective": "Incurs holding cost: HoldingUnitCost per unit carried from month t to t+1",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "R": {
+            "shape": [
+              "NumMonths"
+            ],
+            "definition": "Regular-time production quantity in month t",
+            "type": "nonnegative real",
+            "role_in_objective": "Incurs production cost: RegularUnitCost per unit produced",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "O": {
+            "shape": [
+              "NumMonths"
+            ],
+            "definition": "Overtime production quantity in month t",
+            "type": "nonnegative real",
+            "role_in_objective": "Incurs production cost: OvertimeUnitCost per unit produced",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "I_0": {
+            "shape": [],
+            "definition": "Inventory on hand at the start of January (beginning inventory before any January production or demand)",
+            "type": "nonnegative integer",
+            "role_in_objective": "Does not directly incur holding cost; it initializes the inventory balance and thereby indirectly affects future production and inventory costs",
+            "related_constraints": [
+              "Constraint_1",
+              "Inventory balance constraints (not shown)"
+            ]
+          },
+          "R_t": {
+            "shape": [
+              "NumMonths"
+            ],
+            "definition": "Regular-time production quantity of pipe wrenches in month t",
+            "type": "nonnegative real",
+            "role_in_objective": "Incurs regular-time production cost: RegularUnitCost × R_t each month",
+            "related_constraints": [
+              "Constraint_2",
+              "Inventory balance (demand satisfaction)"
+            ]
+          },
+          "O_t": {
+            "shape": [
+              "NumMonths"
+            ],
+            "definition": "Overtime production quantity (number of wrenches) in month t",
+            "type": "nonnegative real (continuous)",
+            "role_in_objective": "Each O_t contributes OvertimeUnitCost * O_t to the total production cost in month t.",
+            "related_constraints": [
+              "Constraint_3: Overtime production in any month cannot exceed the overtime capacity"
+            ]
+          },
+          "I_t": {
+            "shape": [
+              "NumMonths"
+            ],
+            "definition": "Ending inventory (in units of wrenches) at the end of month t",
+            "type": "nonnegative integer",
+            "role_in_objective": "Incurs holding cost of HoldingUnitCost per unit per month",
+            "related_constraints": [
+              "Constraint_4: No backlogging",
+              "Inventory balance constraints linking production, demand, and inventory across months"
+            ]
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\n# Create model\nmodel = Model(\"OptimizationProblem\")\n\n# Load data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters\nNumMonths = data[\"NumMonths\"]\nDemand = data[\"Demand\"]\nRegularCapacity = data[\"RegularCapacity\"]\nOvertimeCapacity = data[\"OvertimeCapacity\"]\nRegularUnitCost = data[\"RegularUnitCost\"]\nOvertimeUnitCost = data[\"OvertimeUnitCost\"]\nHoldingUnitCost = data[\"HoldingUnitCost\"]\nStartingInventory = data[\"StartingInventory\"]\n\n# Decision variables (nonnegative continuous)\nI = model.addVars(NumMonths, vtype=GRB.CONTINUOUS, lb=0, name=\"I\")  # Inventory at end of month t\nR = model.addVars(NumMonths, vtype=GRB.CONTINUOUS, lb=0, name=\"R\")  # Regular production in month t\nO = model.addVars(NumMonths, vtype=GRB.CONTINUOUS, lb=0, name=\"O\")  # Overtime production in month t\n\n# Constraints\n# Inventory balance\nmodel.addConstr(I[0] == StartingInventory + R[0] + O[0] - Demand[0], name=\"InvBal_1\")\nfor t in range(1, NumMonths):\n    model.addConstr(I[t] == I[t-1] + R[t] + O[t] - Demand[t], name=f\"InvBal_{t+1}\")\n\n# Capacity constraints\nfor t in range(NumMonths):\n    model.addConstr(R[t] <= RegularCapacity, name=f\"RegCap_{t+1}\")\n    model.addConstr(O[t] <= OvertimeCapacity, name=f\"OTCap_{t+1}\")\n\n# Objective: Minimize total cost (regular + overtime + holding)\nmodel.setObjective(\n    quicksum(RegularUnitCost * R[t] + OvertimeUnitCost * O[t] + HoldingUnitCost * I[t] for t in range(NumMonths)),\n    GRB.MINIMIZE\n)\n\n# Optimize\nmodel.optimize()\n\n# Output\nif model.status == GRB.OPTIMAL:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\n    print(\"Optimal Objective Value: \", model.objVal)\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 103960.0
+    }
+  },
+  {
+    "category": "Packaging / Packing",
+    "name": "Knapsack Packing Problem",
+    "source": "ReSocratic index 239",
+    "description": "We want to put four items in a knapsack that can hold up to 12 kg. The weight and the value associated with each of the items are: item 1 (3 kg, value 15), item 2 (6 kg, value 25), item 3 (5 kg, value 12), item 4 (5 kg, value 10). We need to decide which items to put in so as to maximize the total value of the knapsack.",
+    "solution": {
+      "CG": {
+        "description": "We want to put four items in a knapsack that can hold up to 12 kg. The weight and the value associated with each of the items are: item 1 (3 kg, value 15), item 2 (6 kg, value 25), item 3 (5 kg, value 12), item 4 (5 kg, value 10). We need to decide which items to put in so as to maximize the total value of the knapsack.",
+        "parameters": {
+          "N": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of items"
+          },
+          "Capacity": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum weight capacity of the knapsack (kg)"
+          },
+          "Weight": {
+            "shape": [
+              "N"
+            ],
+            "type": "integer",
+            "definition": "Weight of each item (kg)"
+          },
+          "Value": {
+            "shape": [
+              "N"
+            ],
+            "type": "integer",
+            "definition": "Value of each item"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total value of the selected items.",
+          "formulation": "$\\sum_{i=1}^{N} Value_i x_i$",
+          "direction": "maximize",
+          "code": "del.setObjective(quicksum(Value[i] * x[i] for i in range(N)), GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Total weight of selected items (sum over i of Weight[i] * x_i) must not exceed the knapsack Capacity",
+            "formulation": "\\sum_{i=1}^N \\text{Weight}_i\\,x_i \\le \\text{Capacity}",
+            "code": "model.addConstr(sum(Weight[i] * x[i] for i in range(N)) <= Capacity, name=\"Constraint_0\")",
+            "role_in_objective": "Decision variables x_i determine which items are selected; the objective maximizes the sum of Value_i * x_i."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "Decision variables x_i are binary: x_i ∈ {0,1} for all items i = 1..N (1 if item i is taken, 0 otherwise)",
+            "formulation": "$x_i \\in \\{0,1\\} \\quad \\forall i = 1,\\dots,N.$",
+            "code": "for i in range(N):\n    model.addConstr(x[i] >= 0)\n    model.addConstr(x[i] <= 1)",
+            "role_in_objective": "Determines which items are included in the knapsack; used in the objective maximize $\\sum_{i=1}^N \\text{Value}_i x_i$."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Implicit non-negativity: x_i ≥ 0 for all items i = 1..N",
+            "formulation": "$x_i \\ge 0 \\quad \\forall i = 1,\\dots,N$",
+            "code": "for i in range(N):\n    model.addConstr(x[i] >= 0)",
+            "role_in_objective": "Selection decision variable: x_i appears in the objective as part of the total value, contributing Value_i when item i is selected."
+          }
+        ],
+        "variables": {
+          "x_i": {
+            "shape": [
+              "N"
+            ],
+            "definition": "Binary decision variable: x_i = 1 if item i is placed in the knapsack, 0 otherwise.",
+            "type": "binary",
+            "role_in_objective": "When x_i = 1, the objective gains Value_i; contributes Value_i * x_i to the total value being maximized.",
+            "related_constraints": "Constraint_0: capacity constraint (total weight must not exceed Capacity)"
+          },
+          "x": {
+            "shape": [
+              "N"
+            ],
+            "definition": "Decision variable indicating whether item i is selected (1 if item i is chosen, 0 otherwise).",
+            "type": "binary",
+            "role_in_objective": "When multiplied by Value_i and summed (\\sum_i Value_i x_i), x_i contributes the value of selected items to the objective.",
+            "related_constraints": "Capacity constraint: \\sum_{i=1}^N Weight_i x_i \\le Capacity; Integrality (selection) constraint: x_i \\in {0,1} for all i."
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\nmodel = Model(\"Knapsack\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters\nN = int(data[\"N\"])\nCapacity = data[\"Capacity\"]\nWeight = data[\"Weight\"]\nValue = data[\"Value\"]\n\n# Decision variables\nx = model.addVars(range(N), vtype=GRB.BINARY, name=\"x\")\n\n# Capacity constraint\nmodel.addConstr(quicksum(Weight[i] * x[i] for i in range(N)) <= Capacity, name=\"Capacity\")\n\n# Objective: maximize total value\nmodel.setObjective(quicksum(Value[i] * x[i] for i in range(N)), GRB.MAXIMIZE)\n\n# Optimize\nmodel.optimize()\n\n# Output results\nif model.status == GRB.OPTIMAL:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\n    print(\"Optimal Objective Value:\", model.objVal)\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))\n    print(\"Solver status:\", model.status)",
+      "ans": 40.0
+    }
+  },
+  {
+    "category": "Pricing",
+    "name": "Item Pricing to Maximize Profit",
+    "source": "ReSocratic index 0",
+    "description": "You want to sell a kind of item in order to maximize your profit. Market research tells you that if you set the price at $1.50, you will be able to sell 5000 items, and for every 10 cents you lower the price below $1.50 you will be able to sell another 1000 items. You can only reduce the price by a multiple of 10 cents. Suppose that your fixed costs ( “start-up costs” ) total $2000, and the per item cost of production ( “marginal cost” ) is $0.50. Find the price to set per item and the number of items sold in order to maximize profit, finally only answer what is the maximum profit you can get.",
+    "solution": {
+      "CG": {
+        "description": "You want to sell a kind of item in order to maximize your profit. Market research tells you that if you set the price at $1.50, you will be able to sell 5000 items, and for every 10 cents you lower the price below $1.50 you will be able to sell another 1000 items. You can only reduce the price by a multiple of 10 cents. Suppose that your fixed costs ( “start-up costs” ) total $2000, and the per item cost of production ( “marginal cost” ) is $0.50. Find the price to set per item and the number of items sold in order to maximize profit, finally only answer what is the maximum profit you can get.",
+        "parameters": {
+          "BasePrice": {
+            "shape": [],
+            "type": "float",
+            "definition": "Baseline price per item (dollars) at which baseline demand is observed"
+          },
+          "BaseDemand": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of items sold at the baseline price of $1.50"
+          },
+          "PriceReductionStep": {
+            "shape": [],
+            "type": "float",
+            "definition": "Allowed decrement step in price (dollars), i.e., 10 cents"
+          },
+          "DemandIncreasePerStep": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Additional items sold for each PriceReductionStep decrease in price"
+          },
+          "FixedCost": {
+            "shape": [],
+            "type": "float",
+            "definition": "Total fixed (start-up) costs in dollars"
+          },
+          "MarginalCost": {
+            "shape": [],
+            "type": "float",
+            "definition": "Per-item production (marginal) cost in dollars"
+          }
+        },
+        "objective": {
+          "description": "Maximize total profit, defined as total revenue minus total variable (marginal) costs and fixed costs.",
+          "formulation": "$\\max\\ \\Pi = P\\,Q - \\text{MarginalCost}\\cdot Q - \\text{FixedCost}$",
+          "direction": "maximize",
+          "code": "del.setObjective(P * Q - MarginalCost * Q - FixedCost, GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Let k be the number of 10-cent reductions: k is a nonnegative integer (k >= 0 and integer)",
+            "formulation": "$k \\in \\mathbb{Z}_{\\ge 0}$",
+            "code": "model.addConstr(k >= 0, name=\"Constraint_0\")",
+            "role_in_objective": "k controls the discrete price reductions and resulting demand; choosing k optimally maximizes profit"
+          },
+          {
+            "name": "Constraint_1",
+            "description": "Price per item = BasePrice - k * PriceReductionStep",
+            "formulation": "P = \\mathrm{BasePrice} - k \\cdot \\mathrm{PriceReductionStep}",
+            "code": "model.addConstr(P == BasePrice - k * PriceReductionStep, name=\"Constraint_1\")",
+            "role_in_objective": "Links the decision variable k (number of price reduction steps) to the actual price P used in the profit objective; therefore it determines how price choices translate into revenue and profit."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Price per item cannot exceed BasePrice (Price <= BasePrice)",
+            "formulation": "$P \\le \\text{BasePrice}$",
+            "code": "model.addConstr(P <= BasePrice, name=\"Constraint_2\")",
+            "role_in_objective": "Upper bound on the decision variable P to ensure the chosen price does not exceed the observed baseline price BasePrice."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Price per item must be nonnegative (Price >= 0)",
+            "formulation": "$P \\ge 0$",
+            "code": "model.addConstr(P >= 0, \"Constraint_3\")",
+            "role_in_objective": "Ensures the decision variable for price is feasible; price P enters the profit objective via revenue = P × Q and affects optimal profit"
+          },
+          {
+            "name": "Constraint_4",
+            "description": "Number of items sold (Quantity) = BaseDemand + k * DemandIncreasePerStep",
+            "formulation": "\\mathrm{Quantity} = \\mathrm{BaseDemand} + k \\cdot \\mathrm{DemandIncreasePerStep}",
+            "code": "model.addConstr(Quantity == BaseDemand + k * DemandIncreasePerStep, name=\"Constraint_4\")",
+            "role_in_objective": "Provides the demand (Quantity) that, together with Price, determines total revenue and variable costs used to compute profit."
+          },
+          {
+            "name": "Constraint_5",
+            "description": "Quantity must be a nonnegative integer (Quantity >= 0 and integer)",
+            "formulation": "Quantity \\in \\mathbb{Z}_{\\ge 0}",
+            "code": "model.addConstr(Quantity >= 0, name=\"Constraint_5\")",
+            "role_in_objective": "Quantity multiplies with unit price to produce revenue and with marginal cost to produce variable cost; net contribution (Price - MarginalCost) \\times Quantity is maximized in the profit objective"
+          },
+          {
+            "name": "Constraint_6",
+            "description": "Profit = Price * Quantity - MarginalCost * Quantity - FixedCost (definition of objective)",
+            "formulation": "\\(\\Pi = P \\cdot Q - \\text{MarginalCost} \\cdot Q - \\text{FixedCost}\\)",
+            "code": "model.addConstr(Pi == P * Q - MarginalCost * Q - FixedCost)",
+            "role_in_objective": "Defines the objective (Profit \\Pi) as revenue minus variable (marginal) costs and fixed costs"
+          }
+        ],
+        "variables": {
+          "k": {
+            "shape": [],
+            "definition": "Number of 10-cent reductions applied to the base price (nonnegative integer)",
+            "type": "integer",
+            "role_in_objective": "Decision variable that determines the price (Price = BasePrice - PriceReductionStep * k) and hence demand; directly influences profit",
+            "related_constraints": "Constraint_0: k is a nonnegative integer (integrality and nonnegativity)"
+          },
+          "P": {
+            "shape": [],
+            "definition": "Price per item (dollars) to set for sales",
+            "type": "continuous",
+            "role_in_objective": "Determines revenue per unit; used in profit calculation Revenue = P * Demand and Profit = Revenue - Costs",
+            "related_constraints": "Constraint_1: P = BasePrice - k * PriceReductionStep"
+          },
+          "Quantity": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Number of items sold (demand) given the chosen price reductions.",
+            "type": "integer (nonnegative)",
+            "role_in_objective": "Used directly to compute revenue (Price * Quantity) and total variable cost (MarginalCost * Quantity) in the profit objective.",
+            "related_constraints": "Constraint_4 (this constraint defining Quantity); nonnegativity and any market-cap bounds if present."
+          },
+          "\\Pi": {
+            "shape": [],
+            "definition": "Total profit in dollars",
+            "type": "float",
+            "role_in_objective": "Objective value to maximize (Profit)",
+            "related_constraints": "Constraint_6 (profit definition)"
+          },
+          "Q": {
+            "shape": [],
+            "definition": "Quantity sold (number of items) — derived from price via the demand relationship",
+            "type": "integer",
+            "role_in_objective": "Decision-related variable (determines revenue and variable cost)",
+            "related_constraints": "Constraint_3: demand-price relationship; Constraint_6 (profit definition)"
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters\nBasePrice = data[\"BasePrice\"]\nBaseDemand = data[\"BaseDemand\"]\nPriceReductionStep = data[\"PriceReductionStep\"]\nDemandIncreasePerStep = data[\"DemandIncreasePerStep\"]\nFixedCost = data[\"FixedCost\"]\nMarginalCost = data[\"MarginalCost\"]\n\n# Variables\nk = model.addVar(vtype=GRB.INTEGER, name=\"k\", lb=0)\nP = model.addVar(vtype=GRB.CONTINUOUS, name=\"P\", lb=0)\nQ = model.addVar(vtype=GRB.INTEGER, name=\"Q\", lb=0)\nPi = model.addVar(vtype=GRB.CONTINUOUS, name=\"Pi\")\n\n# Constraints\nmodel.addConstr(P == BasePrice - k * PriceReductionStep, name=\"Constraint_P_definition\")\nmodel.addConstr(P <= BasePrice, name=\"Constraint_P_upper\")\nmodel.addConstr(P >= 0, name=\"Constraint_P_lower\")\nmodel.addConstr(Q == BaseDemand + k * DemandIncreasePerStep, name=\"Constraint_Q_definition\")\nmodel.addConstr(Q >= 0, name=\"Constraint_Q_lower\")\nmodel.addConstr(Pi == P * Q - MarginalCost * Q - FixedCost, name=\"Constraint_Profit\")\n\n# Optional: upper bound on k so price doesn't go negative (protect against division by zero)\nif PriceReductionStep and PriceReductionStep > 0:\n    max_k = int(BasePrice / PriceReductionStep + 1e-9)\n    if max_k >= 0:\n        k.ub = max_k\n\n# Objective\nmodel.setObjective(Pi, GRB.MAXIMIZE)\n\n# Solve\nmodel.optimize()\n\n# Output optimal objective value or status\nif model.status == GRB.OPTIMAL:\n    print(model.objVal)\nelse:\n    print(\"Model status:\", model.status)",
+      "ans": 3600.0
+    }
+  },
+  {
+    "category": "Balancing",
+    "name": "Production Workshop Hour Balancing",
+    "source": "IndustryOR (Easy, LP)",
+    "description": "A product consists of three components, which are produced by four workshops. The total number of production hours available for each workshop is limited. Table 1.4 shows the productivity of the three components. The objective is to determine how many hours should be allocated to each component in each workshop in order to maximize the number of completed products. Represent this problem as a linear programming problem.\n\nTable 1.4\n\n| Workshop | Production Capacity <br> (hours) | Productivity (units/hour) |  |  |\n| :---: | :---: | :---: | :---: | :---: |\n|  |  | Component 1 | Component 2 | Component 3 |\n| A | 100 | 10 | 15 | 5 |\n| B | 150 | 15 | 10 | 5 |\n| C | 80 | 20 | 5 | 10 |\n| D | 200 | 10 | 15 | 20 |",
+    "solution": {
+      "CG": {
+        "description": "A product consists of three components, which are produced by four workshops. The total number of production hours available for each workshop is limited. Table 1.4 shows the productivity of the three components. The objective is to determine how many hours should be allocated to each component in each workshop in order to maximize the number of completed products. Represent this problem as a linear programming problem.\n\nTable 1.4\n\n| Workshop | Production Capacity <br> (hours) | Productivity (units/hour) |  |  |\n| :---: | :---: | :---: | :---: | :---: |\n|  |  | Component 1 | Component 2 | Component 3 |\n| A | 100 | 10 | 15 | 5 |\n| B | 150 | 15 | 10 | 5 |\n| C | 80 | 20 | 5 | 10 |\n| D | 200 | 10 | 15 | 20 |",
+        "parameters": {
+          "NumWorkshops": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of workshops (workshops A, B, C, D)"
+          },
+          "NumComponents": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of components per product (Component 1, Component 2, Component 3)"
+          },
+          "ProductionCapacity": {
+            "shape": [
+              "NumWorkshops"
+            ],
+            "type": "integer",
+            "definition": "Total available production hours for each workshop (hours), ordered by workshops A, B, C, D"
+          },
+          "Productivity": {
+            "shape": [
+              "NumWorkshops",
+              "NumComponents"
+            ],
+            "type": "integer",
+            "definition": "Productivity (units produced per hour) of each workshop for each component; rows correspond to workshops A, B, C, D and columns to Component 1, Component 2, Component 3"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total number of completed products.",
+          "formulation": "$\\max Z$",
+          "direction": "maximize",
+          "code": "del.setObjective(Z, GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For Workshop A: hours allocated to Component 1 + Component 2 + Component 3 ≤ 100 (total available hours in A)",
+            "formulation": "\\displaystyle \\sum_{j=1}^{3} x_{A,j} \\le 100",
+            "code": "model.addConstr(sum(x[0, j] for j in range(NumComponents)) <= ProductionCapacity[0], name=\"Constraint_0\")",
+            "role_in_objective": "These allocation variables determine production quantities (via productivity) and therefore directly affect the objective of maximizing completed products."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "For Workshop B: hours allocated to Component 1 + Component 2 + Component 3 ≤ 150 (total available hours in B)",
+            "formulation": "$x_{B1} + x_{B2} + x_{B3} \\le 150$",
+            "code": "model.addConstr(x[1,0] + x[1,1] + x[1,2] <= ProductionCapacity[1], name=\"Constraint_1\")",
+            "role_in_objective": "These decision variables allocate B's labor hours among components; via the productivity parameters they determine units produced in B and thus affect the objective (maximizing completed products)."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "For Workshop C: hours allocated to Component 1 + Component 2 + Component 3 ≤ 80 (total available hours in C)",
+            "formulation": "h_{C,1} + h_{C,2} + h_{C,3} \\le 80",
+            "code": "model.addConstr(sum(h[2, j] for j in range(NumComponents)) <= ProductionCapacity[2])",
+            "role_in_objective": "Hours allocation variables h_{w,c} determine produced units via Productivity and hence are the decision variables used to maximize the number of completed products."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "For Workshop D: hours allocated to Component 1 + Component 2 + Component 3 ≤ 200 (total available hours in D)",
+            "formulation": "Constraint_3: \\(\\sum_{j=1}^{3} x_{Dj} \\le 200\\).",
+            "code": "model.addConstr(sum(x[3, j] for j in range(NumComponents)) <= ProductionCapacity[3])",
+            "role_in_objective": "These decision variables specify how workshop D's available hours are distributed among the three components; through the Productivity parameters they affect the total units of each component available and thus the number of complete products (objective)."
+          },
+          {
+            "name": "Constraint_4",
+            "description": "For Component 1: the number of completed products ≤ sum over workshops (productivity of workshop for Component 1 × hours allocated to Component 1 in that workshop)",
+            "formulation": "Constraint_4: \\; P \\le \\sum_{i=1}^{\\text{NumWorkshops}} \\text{Productivity}_{i,1}\\, x_{i,1},",
+            "code": "model.addConstr(P <= sum(Productivity[i][0] * x[i,0] for i in range(NumWorkshops)), name=\"Constraint_4\")",
+            "role_in_objective": "This constraint limits the number of completed products P by the available production of Component 1 across all workshops; it is required for the maximization of P."
+          },
+          {
+            "name": "Constraint_5",
+            "description": "For Component 2: the number of completed products ≤ sum over workshops (productivity of workshop for Component 2 × hours allocated to Component 2 in that workshop)",
+            "formulation": "Constraint_5: \\( Z \\le \\sum_{w=1}^{NumWorkshops} Productivity_{w,2}\\; H_{w,2} \\)",
+            "code": "model.addConstr(Z <= sum(Productivity[w][1] * H[w,1] for w in range(NumWorkshops)), name=\"Constraint_5\")",
+            "role_in_objective": "Z is the maximized decision variable (number of completed products). Hours H_{w,c} are decision variables that determine feasible production and thus indirectly affect the objective."
+          },
+          {
+            "name": "Constraint_6",
+            "description": "For Component 3: the number of completed products ≤ sum over workshops (productivity of workshop for Component 3 × hours allocated to Component 3 in that workshop)",
+            "formulation": "P \\le \\sum_{w=1}^{\\mathrm{NumWorkshops}} Productivity_{w,3}\\;H_{w,3}",
+            "code": "model.addConstr(P <= sum(Productivity[w][2] * H[w,2] for w in range(NumWorkshops)), name=\"Constraint_6\")",
+            "role_in_objective": "This constraint limits the total completed products P by the aggregate Component 3 output produced across all workshops (thus P is maximized subject to these production bounds)."
+          },
+          {
+            "name": "Constraint_7",
+            "description": "All allocation hours (hours assigned to each component in each workshop) and the number of completed products must be non-negative",
+            "formulation": "Constraint_7 (Non-negativity):\n\\[\nx_{w,c} \\ge 0 \\quad\\forall\\; w = 1,\\dots,\\text{NumWorkshops},\\; c = 1,\\dots,\\text{NumComponents},\n\\qquad P \\ge 0\n\\]\n",
+            "code": "for w in range(NumWorkshops):\n    for c in range(NumComponents):\n        model.addConstr(x[w, c] >= 0, name=f\"nonneg_x_{w}_{c}\")\nmodel.addConstr(P >= 0, name=\"nonneg_P\")",
+            "role_in_objective": "Ensures all decision variables (allocation hours x_{w,c} and the objective variable P) are non-negative so the solution is physically meaningful; P is the objective to be maximized."
+          }
+        ],
+        "variables": {
+          "x_{w,j}": {
+            "shape": [
+              "NumWorkshops",
+              "NumComponents"
+            ],
+            "definition": "Hours allocated by workshop w to produce component j. For example, x_{A,1} is the number of hours workshop A spends producing Component 1.",
+            "type": "nonnegative real",
+            "role_in_objective": "Decision variable: determines how many hours are assigned to produce each component in each workshop; together with productivity parameters it determines the number of units produced and thus affects the objective (maximizing completed products).",
+            "related_constraints": "Constraint_0 (Workshop A total hours): \\sum_{j=1}^{3} x_{A,j} \\le 100"
+          },
+          "x_{B1}": {
+            "shape": [],
+            "definition": "Hours allocated in workshop B to produce Component 1 (hours)",
+            "type": "nonnegative continuous",
+            "role_in_objective": "Determines production of Component 1 in B (through productivity) and thus contributes to the total completed products to be maximized",
+            "related_constraints": "Constraint_1 (Workshop B capacity): $x_{B1}+x_{B2}+x_{B3}\\le 150$"
+          },
+          "x_{B2}": {
+            "shape": [],
+            "definition": "Hours allocated in workshop B to produce Component 2 (hours)",
+            "type": "nonnegative continuous",
+            "role_in_objective": "Determines production of Component 2 in B (through productivity) and thus contributes to the total completed products to be maximized",
+            "related_constraints": "Constraint_1 (Workshop B capacity): $x_{B1}+x_{B2}+x_{B3}\\le 150$"
+          },
+          "x_{B3}": {
+            "shape": [],
+            "definition": "Hours allocated in workshop B to produce Component 3 (hours)",
+            "type": "nonnegative continuous",
+            "role_in_objective": "Determines production of Component 3 in B (through productivity) and thus contributes to the total completed products to be maximized",
+            "related_constraints": "Constraint_1 (Workshop B capacity): $x_{B1}+x_{B2}+x_{B3}\\le 150$"
+          },
+          "h_{w,c}": {
+            "shape": [
+              "NumWorkshops",
+              "NumComponents"
+            ],
+            "definition": "Decision variable: number of production hours allocated in workshop w to produce component c (nonnegative). For example h_{C,1}, h_{C,2}, h_{C,3} are the hours in workshop C for components 1,2,3 respectively.",
+            "type": "continuous",
+            "role_in_objective": "When multiplied by Productivity[w,c] and summed over workshops/components, determines total units produced; thus these variables drive the objective of maximizing completed products.",
+            "related_constraints": [
+              "Constraint_2: Workshop C capacity (h_{C,1} + h_{C,2} + h_{C,3} \\le 80)",
+              "Workshop capacity constraints for A, B, D (similar form)",
+              "Non-negativity: h_{w,c} \\ge 0 for all w,c"
+            ]
+          },
+          "x_{Dj}": {
+            "shape": [
+              "NumComponents"
+            ],
+            "definition": "Hours allocated from workshop D to component j (j = 1,2,3).",
+            "type": "nonnegative continuous",
+            "role_in_objective": "Determines hours allocated in workshop D to each component; via Productivity these hours translate to units produced that contribute to the objective (maximizing completed products).",
+            "related_constraints": "Constraint_3 (workshop D capacity); nonnegativity constraints; component production aggregation constraints that convert hours to units (using Productivity) and link to the objective."
+          },
+          "x_{i,1}": {
+            "shape": [
+              "NumWorkshops"
+            ],
+            "definition": "Hours allocated to Component 1 in workshop i (hours), indexed by i = 1..NumWorkshops (workshops A,B,C,D).",
+            "type": "nonnegative real",
+            "role_in_objective": "Indirect: determines how many units of Component 1 are produced and thus limits the number of completed products that can be achieved.",
+            "related_constraints": [
+              "Constraint_4: Component 1 production limit",
+              "Workshop capacity constraints (hours allocated across components in each workshop ≤ ProductionCapacity)"
+            ]
+          },
+          "P": {
+            "shape": [],
+            "definition": "Total number of completed products (units).",
+            "type": "nonnegative real",
+            "role_in_objective": "Decision variable to be maximized in the objective (maximizing completed products).",
+            "related_constraints": [
+              "Constraint_4: Component 1 production limit",
+              "Analogous constraints for Component 2 and Component 3 (each component must supply at least P units)",
+              "Assembly/feasibility constraints linking components to completed products"
+            ]
+          },
+          "Z": {
+            "shape": [],
+            "definition": "Number of completed products (scalar)",
+            "type": "continuous, nonnegative",
+            "role_in_objective": "Primary decision variable representing the total completed products to be maximized",
+            "related_constraints": "Constraint_5 (linking completed products to production of component 2); also appears in analogous linking constraints for components 1 and 3 and in the objective function"
+          },
+          "H_{w,c}": {
+            "shape": [
+              "NumWorkshops",
+              "NumComponents"
+            ],
+            "definition": "Hours allocated to component c in workshop w (decision variable); H_{w,2} denotes hours allocated to component 2 in workshop w",
+            "type": "continuous, nonnegative",
+            "role_in_objective": "Controls production output via Productivity; indirectly affects Z through linking constraints",
+            "related_constraints": "Workshop capacity constraints: for each w, \\sum_{c=1}^{NumComponents} H_{w,c} \\le ProductionCapacity_w; component linking constraints (one for each component, including Constraint_5 for component 2); nonnegativity constraints"
+          },
+          "H_{w,3}": {
+            "shape": [
+              "NumWorkshops"
+            ],
+            "definition": "Hours allocated in workshop w to producing Component 3 (indexed by w = 1..NumWorkshops corresponding to A,B,C,D)",
+            "type": "continuous, nonnegative",
+            "role_in_objective": "Decision variables that determine component 3 output (indirectly affect objective through P)",
+            "related_constraints": "Constraint_6 (Component 3 production availability); per-workshop capacity constraints (sum over components of H_{w,c} \\le ProductionCapacity_w)"
+          },
+          "x_{w,c}": {
+            "shape": [
+              "NumWorkshops",
+              "NumComponents"
+            ],
+            "definition": "Number of hours allocated by workshop w to produce component c (w = 1..NumWorkshops corresponds to workshops A..D; c = 1..NumComponents corresponds to components 1..3).",
+            "type": "non-negative real (continuous)",
+            "role_in_objective": "Decision variables that determine how many hours each workshop devotes to each component; they affect production outputs which in turn determine the feasible number of completed products.",
+            "related_constraints": "Workshop capacity constraints (sum_c x_{w,c} <= ProductionCapacity[w] for each workshop w); production-output linking constraints (units of component c produced = sum_w Productivity[w,c] * x_{w,c}); Constraint_7 (non-negativity)."
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\n# Load data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters (expected in data.json)\nNumWorkshops = int(data[\"NumWorkshops\"])      # e.g., 4\nNumComponents = int(data[\"NumComponents\"])    # e.g., 3\nProductionCapacity = [float(x) for x in data[\"ProductionCapacity\"]]\nProductivity = [[float(x) for x in row] for row in data[\"Productivity\"]]\n\n# Create model\nmodel = Model(\"OptimizationProblem\")\n\n# Decision variables:\n# h[w,c] = hours allocated in workshop w to produce component c\nh = model.addVars(NumWorkshops, NumComponents, lb=0.0, vtype=GRB.CONTINUOUS, name=\"h\")\n\n# P = number of completed products\nP = model.addVar(lb=0.0, vtype=GRB.CONTINUOUS, name=\"P\")\n\n# Constraints:\n# 1) For each workshop, total hours allocated cannot exceed its capacity\nfor w in range(NumWorkshops):\n    model.addConstr(quicksum(h[w, c] for c in range(NumComponents)) <= ProductionCapacity[w],\n                    name=f\"workshop_capacity_{w}\")\n\n# 2) For each component c, the number of completed products P cannot exceed\n#    the total number of units of that component produced across all workshops\nfor c in range(NumComponents):\n    model.addConstr(P <= quicksum(Productivity[w][c] * h[w, c] for w in range(NumWorkshops)),\n                    name=f\"component_production_{c}\")\n\n# Objective: maximize number of completed products\nmodel.setObjective(P, GRB.MAXIMIZE)\n\n# Solve\nmodel.optimize()\n\n# Output results\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value:\", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    print(\"Optimization ended with status:\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 2924.137931034483
+    }
+  },
+  {
+    "category": "Portfolio Optimization",
+    "name": "Real Estate Portfolio Optimization",
+    "source": "ReSocratic index 185 (also NL4LP #14)",
+    "description": "My family has decided to invest in real state for the first time. Currently, they have $600,000 to invest, some in apartments and the rest in townhouses. The money invested in apartments must not be greater than $200,000. They have decided that the money invested in apartments must be at least a half as much as that in townhouses.  If the apartments earn 10%, and the townhouses earn 15%, how much money should they invest in each to maximize profit, and finally only answer what is the maximum profit?",
+    "solution": {
+      "CG": {
+        "description": "My family has decided to invest in real state for the first time. Currently, they have $600,000 to invest, some in apartments and the rest in townhouses. The money invested in apartments must not be greater than $200,000. They have decided that the money invested in apartments must be at least a half as much as that in townhouses.  If the apartments earn 10%, and the townhouses earn 15%, how much money should they invest in each to maximize profit, and finally only answer what is the maximum profit?",
+        "parameters": {
+          "NumAssetTypes": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of property types to invest in (apartments and townhouses)"
+          },
+          "TotalCapital": {
+            "shape": [],
+            "type": "float",
+            "definition": "Total amount of money available to invest"
+          },
+          "MaxApartmentInvestment": {
+            "shape": [],
+            "type": "float",
+            "definition": "Maximum allowable amount to invest in apartments"
+          },
+          "ApartmentMinRatioToTownhouse": {
+            "shape": [],
+            "type": "float",
+            "definition": "Minimum ratio: apartments investment must be at least this fraction of the townhouses investment"
+          },
+          "ApartmentReturnRate": {
+            "shape": [],
+            "type": "float",
+            "definition": "Return rate (percentage) earned on money invested in apartments"
+          },
+          "TownhouseReturnRate": {
+            "shape": [],
+            "type": "float",
+            "definition": "Return rate (percentage) earned on money invested in townhouses"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total profit earned from the investments: 10% of the amount invested in apartments plus 15% of the amount invested in townhouses.",
+          "formulation": "$0.10\\,x_{A} + 0.15\\,x_{T}$",
+          "direction": "maximize",
+          "code": "del.setObjective(0.10 * x_A + 0.15 * x_T, GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "Amount invested in apartments + amount invested in townhouses = TotalCapital (600000)",
+            "formulation": "$x_A + x_T = 600000$",
+            "code": "model.addConstr(x_A + x_T == TotalCapital, name=\"Constraint_0\")",
+            "role_in_objective": "Decision variables representing dollar allocations whose weighted sum (0.10*x_A + 0.15*x_T) is the objective to be maximized"
+          },
+          {
+            "name": "Constraint_1",
+            "description": "Amount invested in apartments ≤ MaxApartmentInvestment (200000)",
+            "formulation": "x_{A} \\le \\text{MaxApartmentInvestment} = 200000",
+            "code": "model.addConstr(x_A <= MaxApartmentInvestment, name=\"Constraint_1\")",
+            "role_in_objective": "Represents the apartment investment decision whose value, when multiplied by the apartment return rate, contributes to the objective (total profit)"
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Amount invested in apartments ≥ ApartmentMinRatioToTownhouse * amount invested in townhouses (i.e., apartments ≥ 0.5 × townhouses)",
+            "formulation": "$x_{A} \\ge 0.5\\,x_{T}$",
+            "code": "model.addConstr(x_A >= ApartmentMinRatioToTownhouse * x_T, name=\"Constraint_2\")",
+            "role_in_objective": "Imposes a minimum-proportion feasibility requirement (apartments must be at least half of townhouses), restricting feasible allocations and thus indirectly affecting the maximum achievable profit."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Amount invested in apartments ≥ 0 and amount invested in townhouses ≥ 0",
+            "formulation": "\\(x_A \\ge 0,\\; x_T \\ge 0\\)",
+            "code": "model.addConstr(x_A >= 0)\nmodel.addConstr(x_T >= 0)",
+            "role_in_objective": "Both x_A and x_T are decision variables whose weighted sums by their return rates form the objective: maximize 0.10*x_A + 0.15*x_T"
+          }
+        ],
+        "variables": {
+          "x_A": {
+            "shape": [],
+            "definition": "Amount invested in apartments (dollars)",
+            "type": "continuous",
+            "role_in_objective": "Contributes 0.10 \\times x_A to the total profit",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "x_T": {
+            "shape": [],
+            "definition": "Amount invested in townhouses (dollars)",
+            "type": "continuous",
+            "role_in_objective": "Contributes 0.15 \\times x_T to the total profit",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          }
+        }
+      },
+      "code": "import os\nimport json\nfrom gurobipy import Model, GRB\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Define the parameters\nNumAssetTypes = data[\"NumAssetTypes\"]\nTotalCapital = data[\"TotalCapital\"]\nMaxApartmentInvestment = data[\"MaxApartmentInvestment\"]\nApartmentMinRatioToTownhouse = data[\"ApartmentMinRatioToTownhouse\"]\nApartmentReturnRate = data[\"ApartmentReturnRate\"]\nTownhouseReturnRate = data[\"TownhouseReturnRate\"]\n\n# Define the variables\nx_A = model.addVar(vtype=GRB.CONTINUOUS, name=\"x_A\")\nx_T = model.addVar(vtype=GRB.CONTINUOUS, name=\"x_T\")\n\n# Define the constraints\nmodel.addConstr(x_A + x_T == TotalCapital, name=\"Constraint_0\")\nmodel.addConstr(x_A <= MaxApartmentInvestment, name=\"Constraint_1\")\nmodel.addConstr(x_A >= ApartmentMinRatioToTownhouse * x_T, name=\"Constraint_2\")\nmodel.addConstr(x_A >= 0, name=\"Constraint_3\")\nmodel.addConstr(x_T >= 0, name=\"Constraint_4\")\n\n# Define the objective\nmodel.setObjective(ApartmentReturnRate * x_A + TownhouseReturnRate * x_T, GRB.MAXIMIZE)\n\n# Optimize the model\nmodel.optimize()\n\n# Output optimal objective value\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value: \", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    print(\"Model Status: \", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 80000.0
+    }
+  },
+  {
+    "category": "Network Flow",
+    "name": "Firefighting Equipment Transportation Network",
+    "source": "ReSocratic index 200 (also 142)",
+    "description": "The ABC Firefighting Equipment company has two assembly plants: Plant A (Atlanta, max 800/week) and Plant B (Buffalo, max 1000/week). Two distribution centers: Center I (Savannah, needs ≥900/week) and Center II (Pittsburgh, needs ≥600/week). Transportation costs: A→I $8, A→II $12, B→I $16, B→II $4. Minimize total transportation cost.",
+    "solution": {
+      "CG": {
+        "description": "The ABC Firefighting Equipment company has two assembly plants: Plant A (Atlanta, max 800/week) and Plant B (Buffalo, max 1000/week). Two distribution centers: Center I (Savannah, needs ≥900/week) and Center II (Pittsburgh, needs ≥600/week). Transportation costs: A→I $8, A→II $12, B→I $16, B→II $4. Minimize total transportation cost.",
+        "parameters": {
+          "NumPlants": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of assembly plants"
+          },
+          "NumCenters": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of distribution centers"
+          },
+          "SupplyCapacity": {
+            "shape": [
+              "NumPlants"
+            ],
+            "type": "integer",
+            "definition": "Maximum weekly supply capacity of each plant in order [Plant A (Atlanta), Plant B (Buffalo)]"
+          },
+          "DemandRequirement": {
+            "shape": [
+              "NumCenters"
+            ],
+            "type": "integer",
+            "definition": "Minimum weekly demand required at each distribution center in order [Center I (Savannah), Center II (Pittsburgh)]"
+          },
+          "TransportCost": {
+            "shape": [
+              "NumPlants",
+              "NumCenters"
+            ],
+            "type": "integer",
+            "definition": "Transportation cost per unit from each plant to each center; rows = [Plant A, Plant B], columns = [Center I, Center II]"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total transportation cost of shipping units from the two assembly plants to the two distribution centers.",
+          "formulation": "$\\sum_{i=1}^{\\text{NumPlants}}\\sum_{j=1}^{\\text{NumCenters}} TransportCost_{i,j}\\, x_{i,j}$",
+          "direction": "minimize",
+          "code": "del.setObjective(quicksum(TransportCost[i][j] * x[i,j] for i in range(NumPlants) for j in range(NumCenters)), GRB.MINIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For each plant i = 1..NumPlants: the total shipments from plant i to all centers, sum_j x[i,j], must be ≤ SupplyCapacity[i] (plant capacity constraints)",
+            "formulation": "Constraint_0: \\forall i = 1,\\dots,\\text{NumPlants}:\\quad \\sum_{j=1}^{\\text{NumCenters}} x_{i,j} \\le \\text{SupplyCapacity}_i",
+            "code": "for i in range(NumPlants):\n    model.addConstr(sum(x[i, j] for j in range(NumCenters)) <= SupplyCapacity[i])",
+            "role_in_objective": "These shipment variables determine the total transportation cost (objective = minimize \\sum_{i,j} TransportCost[i,j] * x_{i,j})"
+          },
+          {
+            "name": "Constraint_1",
+            "description": "For each center j = 1..NumCenters: the total shipments to center j from all plants, sum_i x[i,j], must be ≥ DemandRequirement[j] (center demand requirements)",
+            "formulation": "\\text{Constraint\\_1: }\\; \\forall j\\in\\{1,\\ldots,\\text{NumCenters}\\}:\\quad \\sum_{i=1}^{\\text{NumPlants}} x_{i,j} \\;\\ge\\; \\text{DemandRequirement}_j",
+            "code": "for j in range(NumCenters):\n    model.addConstr(sum(x[i, j] for i in range(NumPlants)) >= DemandRequirement[j])",
+            "role_in_objective": "These shipment variables determine the total transportation cost via the term \\sum_{i=1}^{NumPlants}\\sum_{j=1}^{NumCenters} TransportCost[i,j] * x[i,j], which the objective minimizes."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "For all plants i and centers j: shipment quantities x[i,j] must be ≥ 0 (non-negativity of decision variables)",
+            "formulation": "Constraint_2: \\forall i \\in \\{1,\\ldots,\\text{NumPlants}\\},\\; j \\in \\{1,\\ldots,\\text{NumCenters}\\}:\\; x_{i,j} \\ge 0.",
+            "code": "for i in range(NumPlants):\n    for j in range(NumCenters):\n        model.addConstr(x[i, j] >= 0)",
+            "role_in_objective": "These decision variables x_{i,j} are used to compute total transportation cost: minimize \\sum_{i=1}^{\\text{NumPlants}}\\sum_{j=1}^{\\text{NumCenters}} TransportCost_{i,j} \\cdot x_{i,j}."
+          }
+        ],
+        "variables": {
+          "x_{i,j}": {
+            "shape": [
+              "NumPlants",
+              "NumCenters"
+            ],
+            "definition": "Quantity shipped per week from plant i to distribution center j (units/week)",
+            "type": "non-negative real",
+            "role_in_objective": "Decision variable representing shipped units; multiplied by TransportCost[i,j] in the objective to compute total transportation cost",
+            "related_constraints": "Constraint_0 (plant capacity constraints)"
+          },
+          "x[i,j]": {
+            "shape": [
+              "NumPlants",
+              "NumCenters"
+            ],
+            "definition": "Shipment quantity from plant i to center j (units per week), for i=1..NumPlants and j=1..NumCenters. Nonnegative: x[i,j] \\ge 0.",
+            "type": "continuous",
+            "role_in_objective": "Decision variable: each x[i,j] is multiplied by TransportCost[i,j] and summed to form the total transportation cost in the objective (minimize \\sum_{i,j} TransportCost[i,j] * x[i,j]).",
+            "related_constraints": "Constraint_1 (demand satisfaction at centers); also appears in per-plant supply capacity constraints (supply limits)"
+          },
+          "x": {
+            "shape": [
+              "NumPlants",
+              "NumCenters"
+            ],
+            "definition": "Shipment quantity from plant i to distribution center j (units per week), indexed by i=1..NumPlants and j=1..NumCenters.",
+            "type": "non-negative real",
+            "role_in_objective": "Decision variable representing units shipped; contributes to the objective via TransportCost_{i,j} * x_{i,j}.",
+            "related_constraints": "Supply capacity constraints: for each plant i, sum_j x_{i,j} \\le SupplyCapacity_i; Demand requirement constraints: for each center j, sum_i x_{i,j} \\ge DemandRequirement_j."
+          }
+        }
+      },
+      "code": "import os\nimport json\nfrom gurobipy import Model, GRB, quicksum\n\n# Create model\nmodel = Model(\"Transportation\")\n\n# Read data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters\nNumPlants = int(data[\"NumPlants\"])\nNumCenters = int(data[\"NumCenters\"])\nSupplyCapacity = data[\"SupplyCapacity\"]\nDemandRequirement = data[\"DemandRequirement\"]\nTransportCost = data[\"TransportCost\"]\n\n# Decision variables: x[i,j] = shipment from plant i to center j (nonnegative continuous)\nx = model.addVars(NumPlants, NumCenters, lb=0.0, vtype=GRB.CONTINUOUS, name=\"x\")\n\n# Supply capacity constraints (each plant cannot ship more than its capacity)\nfor i in range(NumPlants):\n    model.addConstr(quicksum(x[i, j] for j in range(NumCenters)) <= SupplyCapacity[i], name=f\"supply_{i}\")\n\n# Demand requirement constraints (each center must receive at least its demand)\nfor j in range(NumCenters):\n    model.addConstr(quicksum(x[i, j] for i in range(NumPlants)) >= DemandRequirement[j], name=f\"demand_{j}\")\n\n# Objective: minimize total transportation cost\nmodel.setObjective(\n    quicksum(TransportCost[i][j] * x[i, j] for i in range(NumPlants) for j in range(NumCenters)),\n    GRB.MINIMIZE\n)\n\n# Optimize\nmodel.optimize()\n\n# Output results\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value:\", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    print(\"Model status (not optimal):\", model.status)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 10400.0
+    }
+  },
+  {
+    "category": "Covering",
+    "name": "Convenience Store Location Covering Problem",
+    "source": "IndustryOR (Easy, IP)",
+    "description": "A convenience store plans to open several chain stores in a new residential area in the northwest suburbs of the city. To facilitate shopping, the distance from any residential area to one of the chain stores should not exceed $800 \\mathrm{~m}$. Table 5-1 gives the newly built residential areas and the various areas within a radius of $800 \\mathrm{~m}$ of each residential area. In which areas should they be built? And finally only answer how many chain stores should the supermarket build in the above-mentioned areas. \nTable 5-1\n\\begin{tabular}{c|c}\n\\hline Area Code & Areas within $800 \\mathrm{~m}$ radius \\\\\n\\hline A & A C E G H I \\\\\nB & B H I \\\\\nC & A C G H I \\\\\nD & D J \\\\\nE & A E G \\\\\nF & F J K \\\\\nG & A C E G \\\\\nH & A B C H I \\\\\nI & A B C H I \\\\\nJ & D F J K L \\\\\nK & F J K L \\\\\nL & J K L \\\\\n\\hline\n\\end{tabular}",
+    "solution": {
+      "CG": {
+        "description": "A convenience store plans to open several chain stores in a new residential area in the northwest suburbs of the city. To facilitate shopping, the distance from any residential area to one of the chain stores should not exceed $800 \\mathrm{~m}$. Table 5-1 gives the newly built residential areas and the various areas within a radius of $800 \\mathrm{~m}$ of each residential area. In which areas should they be built? And finally only answer how many chain stores should the supermarket build in the above-mentioned areas. \nTable 5-1\n\\begin{tabular}{c|c}\n\\hline Area Code & Areas within $800 \\mathrm{~m}$ radius \\\\\n\\hline A & A C E G H I \\\\\nB & B H I \\\\\nC & A C G H I \\\\\nD & D J \\\\\nE & A E G \\\\\nF & F J K \\\\\nG & A C E G \\\\\nH & A B C H I \\\\\nI & A B C H I \\\\\nJ & D F J K L \\\\\nK & F J K L \\\\\nL & J K L \\\\\n\\hline\n\\end{tabular}",
+        "parameters": {
+          "NumAreas": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of residential areas (A through L)"
+          },
+          "MaxDistance": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum allowed distance (meters) from any residential area to a chain store"
+          },
+          "CoverageMatrix": {
+            "shape": [
+              "NumAreas",
+              "NumAreas"
+            ],
+            "type": "binary",
+            "definition": "Coverage adjacency where entry (i,j)=1 if area j is within 800 m of area i, using area order [A,B,C,D,E,F,G,H,I,J,K,L]"
+          }
+        },
+        "objective": {
+          "description": "Minimize the number of chain stores to open.",
+          "formulation": "$\\sum_{j=1}^{\\text{NumAreas}} x_j$",
+          "direction": "minimize",
+          "code": "model.setObjective(quicksum(x[j] for j in range(NumAreas)), GRB.MINIMIZE)"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For every residential area i (A through L), at least one chain store must be located within MaxDistance (800 m): sum over all areas j of CoverageMatrix[i][j] * x_j >= 1",
+            "formulation": "\\text{Constraint_0: } \\sum_{j=1}^{\\mathrm{NumAreas}} \\mathrm{CoverageMatrix}_{ij} \\, x_j \\ge 1, \\quad \\forall i \\in \\{1,\\ldots,\\mathrm{NumAreas}\\}.",
+            "code": "for i in range(NumAreas):\n    model.addConstr(sum(CoverageMatrix[i][j] * x[j] for j in range(NumAreas)) >= 1, name=f\"Constraint_0[{i}]\")",
+            "role_in_objective": "Feasibility (coverage) constraint in a set covering/facility location model; it ensures every area is covered by at least one built store while the objective typically minimizes the total number of stores."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "Build decision variables are binary: x_j ∈ {0,1} for each area j (x_j = 1 if a chain store is built in area j, 0 otherwise)",
+            "formulation": "Constraint_1: \\; x_j \\in \\{0,1\\}, \\quad \\forall j = 1,\\ldots, \\text{NumAreas}.",
+            "code": "for j in range(NumAreas):\n    model.addConstr(x[j] >= 0)\n    model.addConstr(x[j] <= 1)",
+            "role_in_objective": "This constraint enforces the integrality (binary) nature of the build decisions. The variables it defines are typically summed in the objective to minimize the number of stores."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "Implicit non-negativity/bounds: 0 <= x_j <= 1 for each area j",
+            "formulation": "\\text{Constraint\\_2: } 0 \\le x_j \\le 1, \\quad \\forall j \\in \\{1,\\ldots,\\text{NumAreas}\\}.",
+            "code": "for j in range(NumAreas):\n    model.addConstr(x[j] >= 0)\n    model.addConstr(x[j] <= 1)",
+            "role_in_objective": "Constraint_2 imposes variable bounds (supporting binary/open-or-not decisions) and does not directly change the objective value."
+          }
+        ],
+        "variables": {
+          "x": {
+            "shape": [
+              "NumAreas"
+            ],
+            "definition": "Binary siting decision: x_j = 1 if a chain store is built in area j (A through L, ordered as [A,B,C,D,E,F,G,H,I,J,K,L]); 0 otherwise.",
+            "type": "binary",
+            "role_in_objective": "Primary decision variable whose sum is typically minimized to find the minimum number of stores needed for full coverage.",
+            "related_constraints": [
+              "Constraint_0"
+            ]
+          },
+          "x_j": {
+            "shape": [
+              "NumAreas"
+            ],
+            "definition": "Build decision for area j (in the fixed order [A,B,C,D,E,F,G,H,I,J,K,L]): x_j = 1 if a chain store is built in area j, and 0 otherwise.",
+            "type": "binary",
+            "role_in_objective": "Typically the objective minimizes the total number of stores, i.e., minimize \\sum_{j=1}^{\\text{NumAreas}} x_j.",
+            "related_constraints": "Constraint_1 (binary domain); coverage constraints ensuring every area i is within 800 m of at least one store: \\sum_{j=1}^{\\text{NumAreas}} \\text{CoverageMatrix}_{i,j} \\, x_j \\ge 1, \\; \\forall i"
+          }
+        }
+      },
+      "code": "\nimport os\nimport numpy as np\nimport json \nfrom gurobipy import Model, GRB, quicksum\n\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n\n\n\n### Define the parameters\n\nNumAreas = data[\"NumAreas\"] # shape: [], definition: Number of residential areas (A through L)\n\nMaxDistance = data[\"MaxDistance\"] # shape: [], definition: Maximum allowed distance (meters) from any residential area to a chain store\n\nCoverageMatrix = data[\"CoverageMatrix\"] # shape: ['NumAreas', 'NumAreas'], definition: Coverage adjacency where entry (i,j)=1 if area j is within 800 m of area i, using area order [A,B,C,D,E,F,G,H,I,J,K,L]\n\n\n\n### Define the variables\n\nx = model.addVars(NumAreas, vtype=GRB.BINARY, name=\"x\")\n\nx_j = model.addVars(NumAreas, vtype=GRB.BINARY, name=\"x_j\")\n\n\n\n### Define the constraints\n\nfor i in range(NumAreas):\n    model.addConstr(sum(CoverageMatrix[i][j] * x[j] for j in range(NumAreas)) >= 1, name=f\"Constraint_0[{i}]\")\nfor j in range(NumAreas):\n    model.addConstr(x[j] >= 0)\n    model.addConstr(x[j] <= 1)\nfor j in range(NumAreas):\n    model.addConstr(x[j] >= 0)\n    model.addConstr(x[j] <= 1)\n\n\n### Define the objective\n\nmodel.setObjective(quicksum(x[j] for j in range(NumAreas)), GRB.MINIMIZE)\n\n\n### Optimize the model\n\nmodel.optimize()\n\n\n\n### Output optimal objective value\n\nprint(\"Optimal Objective Value: \", model.objVal)\n\n\nif model.status == GRB.OPTIMAL:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\n    print(\"Optimal Objective Value: \", model.objVal)\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(model.status)\n",
+      "ans": 3.0
+    }
+  },
+  {
+    "category": "Layout",
+    "name": "Optimal Factory Layout",
+    "source": "NL4LP index 19",
+    "description": "A suspicious factory has 100 sq. feet of space. It makes bootleg phones and laptops. Phones require 2 hours of labor and cost $12 for each sq. foot of space allocated for phone production (cost of electricity and equipment). Laptops require 3 hours of labor and cost $15 for each sq. foot of space allocated for laptop production. Phones produce a net revenue of $50 per sq. foot while laptops produce a net revenue of $70 per sq. foot. The factory wants to spend at most $5000 and 2000 hours of labor. What is the optimal factory layout to maximize revenue? Finally only answer what is the maximum profit that can be achieved.",
+    "solution": {
+      "CG": {
+        "description": "A suspicious factory has 100 sq. feet of space. It makes bootleg phones and laptops. Phones require 2 hours of labor and cost $12 for each sq. foot of space allocated for phone production (cost of electricity and equipment). Laptops require 3 hours of labor and cost $15 for each sq. foot of space allocated for laptop production. Phones produce a net revenue of $50 per sq. foot while laptops produce a net revenue of $70 per sq. foot. The factory wants to spend at most $5000 and 2000 hours of labor. What is the optimal factory layout to maximize revenue? Finally only answer what is the maximum profit that can be achieved.",
+        "parameters": {
+          "P": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of product types (phones and laptops)"
+          },
+          "TotalSpace": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Total available factory space (square feet)"
+          },
+          "Budget": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum money the factory wants to spend (dollars)"
+          },
+          "LaborAvailable": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum available labor hours"
+          },
+          "LaborPerSqFt": {
+            "shape": [
+              "P"
+            ],
+            "type": "integer",
+            "definition": "Labor hours required per square foot for each product; order: [phones, laptops]"
+          },
+          "CostPerSqFt": {
+            "shape": [
+              "P"
+            ],
+            "type": "integer",
+            "definition": "Cost (electricity and equipment) per square foot for each product (dollars); order: [phones, laptops]"
+          },
+          "RevenuePerSqFt": {
+            "shape": [
+              "P"
+            ],
+            "type": "integer",
+            "definition": "Net revenue per square foot for each product (dollars); order: [phones, laptops]"
+          }
+        },
+        "objective": {
+          "description": "Maximize the total profit from producing phones and laptops, i.e., the sum of net revenue per square foot times the square footage allocated to each product.",
+          "formulation": "$\\sum_{i=1}^{P} \\mathrm{RevenuePerSqFt}_i\\, x_i$",
+          "direction": "maximize",
+          "code": "del.setObjective(sum(RevenuePerSqFt[i] * x[i] for i in range(P)), GRB.MAXIMIZE"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "The sum of area allocated to phones and laptops must not exceed the total available factory space (100 sq. ft.)",
+            "formulation": "$x_{phone} + x_{laptop} \\le TotalSpace$",
+            "code": "model.addConstr(x_phone + x_laptop <= TotalSpace, name=\"Constraint_0\")",
+            "role_in_objective": "Both x_phone and x_laptop determine total revenue: RevenuePerSqFt[phones]*x_phone + RevenuePerSqFt[laptops]*x_laptop"
+          },
+          {
+            "name": "Constraint_1",
+            "description": "The total cost of allocated space (12 * area_for_phones + 15 * area_for_laptops) must be less than or equal to the Budget ($5000)",
+            "formulation": "12 x_{\\text{phone}} + 15 x_{\\text{laptop}} \\le 5000",
+            "code": "model.addConstr(12 * x_phone + 15 * x_laptop <= Budget, name=\"Constraint_1\")",
+            "role_in_objective": "These decision variables determine the allocation of the 100 sq.ft. between phones and laptops and thus directly determine total revenue to be maximized."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "The total labor required (2 * area_for_phones + 3 * area_for_laptops) must be less than or equal to the available labor hours (2000 hours)",
+            "formulation": "2\\,x_{\\text{phones}} + 3\\,x_{\\text{laptops}} \\le 2000",
+            "code": "model.addConstr(2 * x_phones + 3 * x_laptops <= LaborAvailable, name=\"Constraint_2\")",
+            "role_in_objective": "Decision variables representing area allocations; objective maximizes total revenue = 50*x_phones + 70*x_laptops"
+          },
+          {
+            "name": "Constraint_3",
+            "description": "Area allocated to phones and area allocated to laptops must be non-negative (>= 0)",
+            "formulation": "\\text{Constraint\\_3: } x_i \\ge 0 \\quad \\forall\\; i \\in \\{1,2\\}",
+            "code": "for i in range(P):\n    model.addConstr(x[i] >= 0)",
+            "role_in_objective": "Determines area allocation that, when multiplied by RevenuePerSqFt, yields total revenue (profit contribution)"
+          }
+        ],
+        "variables": {
+          "x_phone": {
+            "shape": [],
+            "definition": "Area (square feet) allocated to phone production",
+            "type": "continuous, non-negative",
+            "role_in_objective": "Decision variable: contributes to total revenue via RevenuePerSqFt[phones] * x_phone",
+            "related_constraints": [
+              "Constraint_0: total area must not exceed TotalSpace"
+            ]
+          },
+          "x_laptop": {
+            "shape": [],
+            "definition": "Area (square feet) allocated to laptop production",
+            "type": "continuous, non-negative",
+            "role_in_objective": "Decision variable: contributes to total revenue via RevenuePerSqFt[laptops] * x_laptop",
+            "related_constraints": [
+              "Constraint_0: total area must not exceed TotalSpace"
+            ]
+          },
+          "x_{\\text{phone}}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Area (square feet) allocated to phone production",
+            "type": "continuous",
+            "role_in_objective": "Contributes to total revenue by RevenuePerSqFt_phone * x_phone and consumes resources (space, labor, budget).",
+            "related_constraints": [
+              "Total space: x_{\\text{phone}} + x_{\\text{laptop}} \\le TotalSpace (100)",
+              "Labor: 2 x_{\\text{phone}} + 3 x_{\\text{laptop}} \\le LaborAvailable (2000)",
+              "This budget constraint: 12 x_{\\text{phone}} + 15 x_{\\text{laptop}} \\le Budget (5000)"
+            ]
+          },
+          "x_{\\text{laptop}}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Area (square feet) allocated to laptop production",
+            "type": "continuous",
+            "role_in_objective": "Contributes to total revenue by RevenuePerSqFt_laptop * x_laptop and consumes resources (space, labor, budget).",
+            "related_constraints": [
+              "Total space: x_{\\text{phone}} + x_{\\text{laptop}} \\le TotalSpace (100)",
+              "Labor: 2 x_{\\text{phone}} + 3 x_{\\text{laptop}} \\le LaborAvailable (2000)",
+              "This budget constraint: 12 x_{\\text{phone}} + 15 x_{\\text{laptop}} \\le Budget (5000)"
+            ]
+          },
+          "x_phones": {
+            "shape": [],
+            "definition": "Area (square feet) allocated to phone production",
+            "type": "non-negative real",
+            "role_in_objective": "Contributes revenue: 50 dollars per sq. ft. (term 50*x_phones) in the objective",
+            "related_constraints": "Constraint_2 (labor limit); also appears in space and budget constraints"
+          },
+          "x_laptops": {
+            "shape": [],
+            "definition": "Area (square feet) allocated to laptop production",
+            "type": "non-negative real",
+            "role_in_objective": "Contributes revenue: 70 dollars per sq. ft. (term 70*x_laptops) in the objective",
+            "related_constraints": "Constraint_2 (labor limit); also appears in space and budget constraints"
+          },
+          "x": {
+            "shape": [
+              "P"
+            ],
+            "definition": "Area (square feet) allocated to each product; order: [phones, laptops]",
+            "type": "continuous",
+            "role_in_objective": "Decision variable; contributes to total profit via RevenuePerSqFt \\times x",
+            "related_constraints": "Constraint_1: total space limit; Constraint_2: budget limit; Constraint_4: labor limit; Constraint_3: non-negativity (this constraint)"
+          }
+        }
+      },
+      "code": "import json\nfrom gurobipy import Model, GRB, quicksum\n\n# Read data\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Parameters (make sure types are correct)\nP = int(data[\"P\"])\nTotalSpace = float(data[\"TotalSpace\"])\nBudget = float(data[\"Budget\"])\nLaborAvailable = float(data[\"LaborAvailable\"])\nLaborPerSqFt = [float(x) for x in data[\"LaborPerSqFt\"]]\nCostPerSqFt = [float(x) for x in data[\"CostPerSqFt\"]]\nRevenuePerSqFt = [float(x) for x in data[\"RevenuePerSqFt\"]]\n\n# Model\nmodel = Model(\"OptimizationProblem\")\n\n# Decision variables: x[i] = square feet allocated to product i\nx = model.addVars(range(P), lb=0.0, vtype=GRB.CONTINUOUS, name=\"x\")\n\n# Constraints\nmodel.addConstr(quicksum(x[i] for i in range(P)) <= TotalSpace, name=\"TotalSpace\")\nmodel.addConstr(quicksum(CostPerSqFt[i] * x[i] for i in range(P)) <= Budget, name=\"Budget\")\nmodel.addConstr(quicksum(LaborPerSqFt[i] * x[i] for i in range(P)) <= LaborAvailable, name=\"Labor\")\n\n# Objective: maximize total revenue\nmodel.setObjective(quicksum(RevenuePerSqFt[i] * x[i] for i in range(P)), GRB.MAXIMIZE)\n\n# Optimize\nmodel.optimize()\n\n# Output optimal objective value (or status if not optimal)\nif model.status == GRB.OPTIMAL:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\n    print(model.objVal)\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))\n    print(\"Model status:\", model.status)",
+      "ans": 7000.0
+    }
+  },
+  {
+    "category": "Warehouse Selection",
+    "name": "Multi-City Warehouse Location Selection",
+    "source": "ReSocratic index 78",
+    "description": "A company is considering opening warehouses in four cities: New York, Los Angeles, Chicago, and Atlanta. Each warehouse can ship 100 units per week. The weekly fixed cost of keeping each warehouse open is $400 for New York, $500 for Los Angeles, $300 for Chicago, and $150 for Atlanta. Region 1 of the country requires 80 units per week, region 2 requires 70 units per week, and region 3 requires 40 units per week. The costs (including production and shipping costs) of sending one unit from a warehouse to a region are shown in the following Table. We want to meet weekly demands at minimum cost, subject to the preceding information and the following restrictions: 1. If the New York warehouse is opened, then the Los Angeles warehouse must be opened. 2. At most two warehouses can be opened. 3. Either the Atlanta or the Los Angeles warehouse must be opened. Minimize the weekly costs of meeting demand.\n\nTable (Costs of sending one unit from a warehouse to a region):\n| From / To ($) | Region 1 | Region 2 | Region 3 |\n| ------------- | -------- | -------- | -------- |\n| New York      | 20       | 40       | 50       |\n| Los Angeles   | 48       | 15       | 26       |\n| Chicago       | 26       | 35       | 18       |\n| Atlanta       | 24       | 50       | 35       |",
+    "solution": {
+      "CG": {
+        "description": "A company is considering opening warehouses in four cities: New York, Los Angeles, Chicago, and Atlanta. Each warehouse can ship 100 units per week. The weekly fixed cost of keeping each warehouse open is $400 for New York, $500 for Los Angeles, $300 for Chicago, and $150 for Atlanta. Region 1 of the country requires 80 units per week, region 2 requires 70 units per week, and region 3 requires 40 units per week. The costs (including production and shipping costs) of sending one unit from a warehouse to a region are shown in the following Table. We want to meet weekly demands at minimum cost, subject to the preceding information and the following restrictions: 1. If the New York warehouse is opened, then the Los Angeles warehouse must be opened. 2. At most two warehouses can be opened. 3. Either the Atlanta or the Los Angeles warehouse must be opened. Minimize the weekly costs of meeting demand.\n\nTable (Costs of sending one unit from a warehouse to a region):\n| From / To ($) | Region 1 | Region 2 | Region 3 |\n| ------------- | -------- | -------- | -------- |\n| New York      | 20       | 40       | 50       |\n| Los Angeles   | 48       | 15       | 26       |\n| Chicago       | 26       | 35       | 18       |\n| Atlanta       | 24       | 50       | 35       |",
+        "parameters": {
+          "NumWarehouses": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of candidate warehouse locations (New York, Los Angeles, Chicago, Atlanta)"
+          },
+          "NumRegions": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Number of demand regions"
+          },
+          "WarehouseCapacity": {
+            "shape": [
+              "NumWarehouses"
+            ],
+            "type": "integer",
+            "definition": "Maximum units per week that each warehouse can ship (per warehouse)"
+          },
+          "FixedCost": {
+            "shape": [
+              "NumWarehouses"
+            ],
+            "type": "float",
+            "definition": "Weekly fixed cost of keeping each warehouse open, ordered as [New York, Los Angeles, Chicago, Atlanta]"
+          },
+          "Demand": {
+            "shape": [
+              "NumRegions"
+            ],
+            "type": "integer",
+            "definition": "Weekly demand (units) required by each region, ordered as [Region 1, Region 2, Region 3]"
+          },
+          "UnitCost": {
+            "shape": [
+              "NumWarehouses",
+              "NumRegions"
+            ],
+            "type": "float",
+            "definition": "Cost per unit to ship from each warehouse to each region (includes production and shipping), rows ordered as [New York, Los Angeles, Chicago, Atlanta] and columns as [Region 1, Region 2, Region 3]"
+          },
+          "MaxOpenWarehouses": {
+            "shape": [],
+            "type": "integer",
+            "definition": "Maximum number of warehouses that can be opened"
+          }
+        },
+        "objective": {
+          "description": "Minimize the total weekly cost (fixed warehouse-opening costs plus per-unit shipping costs) required to meet all regional demands.",
+          "formulation": "$\\sum_{w=1}^{\\mathrm{NumWarehouses}} \\mathrm{FixedCost}_{w} \\, y_{w} + \\sum_{w=1}^{\\mathrm{NumWarehouses}} \\sum_{r=1}^{\\mathrm{NumRegions}} \\mathrm{UnitCost}_{w,r} \\, x_{w,r}$",
+          "direction": "minimize",
+          "code": "model.setObjective(\n    quicksum(FixedCost[w] * y[w] for w in range(NumWarehouses)) +\n    quicksum(UnitCost[w][r] * x[w, r] for w in range(NumWarehouses) for r in range(NumRegions)),\n    GRB.MINIMIZE\n)"
+        },
+        "constraints": [
+          {
+            "name": "Constraint_0",
+            "description": "For each region, the total units shipped to that region from all warehouses must equal its weekly demand",
+            "formulation": "\\sum_{w=1}^{\\mathrm{NumWarehouses}} x_{w,r} = \\mathrm{Demand}_r \\quad \\forall\\ r = 1,\\ldots,\\mathrm{NumRegions}",
+            "code": "for r in range(NumRegions):\n    model.addConstr(sum(x[w, r] for w in range(NumWarehouses)) == Demand[r])",
+            "role_in_objective": "Feasibility constraint ensuring each region's weekly demand is met exactly; it does not directly change the objective value but restricts the feasible shipments."
+          },
+          {
+            "name": "Constraint_1",
+            "description": "For each warehouse, the total units shipped from that warehouse to all regions cannot exceed its weekly capacity; if the warehouse is closed, it cannot ship any units",
+            "formulation": "For all warehouses i = 1, \\ldots, \\text{NumWarehouses}:\\\\\\sum_{r=1}^{\\text{NumRegions}} x_{i r} \\;\\le\\; \\text{WarehouseCapacity}_{i} \\, y_{i}.",
+            "code": "for w in range(NumWarehouses):\n    model.addConstr(sum(x[w, r] for r in range(NumRegions)) <= WarehouseCapacity[w] * y[w])",
+            "role_in_objective": "This capacity-linking constraint couples shipment flows x with facility-opening decisions y so the optimizer trades off fixed opening costs against per-unit shipping costs; it prevents shipping from closed warehouses and limits shipments to available capacity when open."
+          },
+          {
+            "name": "Constraint_2",
+            "description": "At most two warehouses can be opened",
+            "formulation": "Constraint_2: \\sum_{i=1}^{\\text{NumWarehouses}} y_i \\le \\text{MaxOpenWarehouses}",
+            "code": "model.addConstr(sum(y[i] for i in range(NumWarehouses)) <= MaxOpenWarehouses, name=\"Constraint_2\")",
+            "role_in_objective": "This feasibility constraint limits the number of warehouses that can be opened to at most two; while not directly part of the objective function, it indirectly reduces total cost by restricting fixed costs and available shipping options."
+          },
+          {
+            "name": "Constraint_3",
+            "description": "If the New York warehouse is opened, then the Los Angeles warehouse must also be opened",
+            "formulation": "y_{\\mathrm{NY}} \\le y_{\\mathrm{LA}}",
+            "code": "# If New York is opened, then Los Angeles must also be opened: y_NY <= y_LA\n# Assuming warehouse order: [New York, Los Angeles, Chicago, Atlanta] -> indices [0, 1, 2, 3]\nmodel.addConstr(y[0] <= y[1], name=\"Constraint_3\")",
+            "role_in_objective": "Feasibility (logical implication) constraint; it does not directly affect the objective value but restricts the set of allowable warehouse-opening decisions."
+          },
+          {
+            "name": "Constraint_4",
+            "description": "At least one of the Los Angeles or Atlanta warehouses must be opened",
+            "formulation": "$y_{\\mathrm{LA}} + y_{\\mathrm{ATL}} \\ge 1$",
+            "code": "model.addConstr(y[1] + y[3] >= 1, name=\"Constraint_4\")",
+            "role_in_objective": "This constraint restricts the feasible set to solutions that open at least one of Los Angeles or Atlanta; it does not directly contribute to the objective value."
+          },
+          {
+            "name": "Constraint_5",
+            "description": "Shipment quantities from any warehouse to any region must be non-negative",
+            "formulation": "Constraint_5: \\quad x_{w,r} \\ge 0 \\quad \\forall\\, w \\in \\{1,\\ldots,\\text{NumWarehouses}\\}, \\; r \\in \\{1,\\ldots,\\text{NumRegions}\\}.",
+            "code": "for w in range(NumWarehouses):\n    for r in range(NumRegions):\n        model.addConstr(x[w, r] >= 0)",
+            "role_in_objective": "This constraint defines the feasible domain of shipment variables. It does not change the objective directly, but ensures costs are computed over valid (nonnegative) shipment quantities."
+          },
+          {
+            "name": "Constraint_6",
+            "description": "Warehouse open/close decision variables must be binary (1 if opened, 0 if closed)",
+            "formulation": "Constraint_6: \\quad y_i \\in \\{0,1\\} \\quad \\forall\\ i \\in \\{1,\\dots, \\text{NumWarehouses}\\}",
+            "code": "for i in range(NumWarehouses):\n    model.addConstr(y[i] >= 0, name=f\"Constraint_6_lb[{i}]\")\n    model.addConstr(y[i] <= 1, name=f\"Constraint_6_ub[{i}]\")",
+            "role_in_objective": "Ensures open/close decisions are properly modeled as binary choices, affecting the total weekly cost through fixed-cost terms and enabling capacity for shipments"
+          }
+        ],
+        "variables": {
+          "x_{w,r}": {
+            "shape": [
+              "NumWarehouses",
+              "NumRegions"
+            ],
+            "definition": "Units shipped per week from warehouse w to region r",
+            "type": "nonnegative continuous",
+            "role_in_objective": "Appears in the variable shipment cost term: minimize \\sum_{w=1}^{\\mathrm{NumWarehouses}} \\sum_{r=1}^{\\mathrm{NumRegions}} \\mathrm{UnitCost}_{w,r} \\, x_{w,r}",
+            "related_constraints": [
+              "Constraint_0 (demand satisfaction)"
+            ]
+          },
+          "x": {
+            "shape": [
+              "NumWarehouses",
+              "NumRegions"
+            ],
+            "definition": "Units shipped from warehouse i to region r per week",
+            "type": "nonnegative continuous",
+            "role_in_objective": "Contributes to variable shipping/production costs via \\sum_{i=1}^{\\text{NumWarehouses}} \\sum_{r=1}^{\\text{NumRegions}} \\text{UnitCost}_{i r} \\, x_{i r}.",
+            "related_constraints": [
+              "Constraint_1",
+              "Demand satisfaction constraints"
+            ]
+          },
+          "y": {
+            "shape": [
+              "NumWarehouses"
+            ],
+            "definition": "Warehouse open/close decision; y_i = 1 if warehouse i is opened, 0 otherwise",
+            "type": "binary",
+            "role_in_objective": "Contributes fixed opening costs via \\sum_{i=1}^{\\text{NumWarehouses}} \\text{FixedCost}_{i} \\, y_{i}.",
+            "related_constraints": [
+              "Constraint_1",
+              "At most two warehouses open",
+              "NY implies LA open",
+              "Either LA or ATL must be open"
+            ]
+          },
+          "y_{\\mathrm{LA}}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Binary decision variable equal to 1 if the Los Angeles warehouse is opened; 0 otherwise",
+            "type": "binary",
+            "role_in_objective": "Includes the fixed cost of opening the Los Angeles warehouse when multiplied by its FixedCost parameter",
+            "related_constraints": "Constraint_4"
+          },
+          "y_{\\mathrm{ATL}}": {
+            "shape": [
+              "cala"
+            ],
+            "definition": "Binary decision variable equal to 1 if the Atlanta warehouse is opened; 0 otherwise",
+            "type": "binary",
+            "role_in_objective": "Includes the fixed cost of opening the Atlanta warehouse when multiplied by its FixedCost parameter",
+            "related_constraints": "Constraint_4"
+          }
+        }
+      },
+      "code": "import os\nimport json\nfrom gurobipy import Model, GRB, quicksum\n\nmodel = Model(\"OptimizationProblem\")\n\nwith open(\"data.json\", \"r\") as f:\n    data = json.load(f)\n\n# Define the parameters\nNumWarehouses = data[\"NumWarehouses\"]  # Number of candidate warehouse locations (New York, Los Angeles, Chicago, Atlanta)\nNumRegions = data[\"NumRegions\"]        # Number of demand regions\nWarehouseCapacity = data[\"WarehouseCapacity\"]  # Max units per week that each warehouse can ship\nFixedCost = data[\"FixedCost\"]          # Weekly fixed cost per warehouse\nDemand = data[\"Demand\"]                # Weekly demand per region\nUnitCost = data[\"UnitCost\"]            # Shipping cost per unit from warehouse to region\nMaxOpenWarehouses = data[\"MaxOpenWarehouses\"]  # Maximum number of warehouses that can be opened\n\n# Define the variables\n# x[w, r] = units shipped from warehouse w to region r\nx = model.addVars(NumWarehouses, NumRegions, vtype=GRB.CONTINUOUS, lb=0.0, name=\"x\")\n# y[w] = 1 if warehouse w is opened, 0 otherwise\ny = model.addVars(NumWarehouses, vtype=GRB.BINARY, name=\"y\")\n\n# Define the constraints\n\n# Meet demand in each region\nfor r in range(NumRegions):\n    model.addConstr(quicksum(x[w, r] for w in range(NumWarehouses)) == Demand[r], name=f\"demand_region_{r}\")\n\n# Capacity constraints: shipments from a warehouse cannot exceed its capacity if opened\nfor w in range(NumWarehouses):\n    model.addConstr(quicksum(x[w, r] for r in range(NumRegions)) <= WarehouseCapacity[w] * y[w], name=f\"capacity_wh_{w}\")\n\n# At most two warehouses can be opened\nmodel.addConstr(quicksum(y[i] for i in range(NumWarehouses)) <= MaxOpenWarehouses, name=\"Constraint_2\")\n\n# If New York (0) is opened, then Los Angeles (1) must also be opened: y[0] <= y[1]\nmodel.addConstr(y[0] <= y[1], name=\"Constraint_3\")\n\n# Either Los Angeles (1) or Atlanta (3) must be opened\nmodel.addConstr(y[1] + y[3] >= 1, name=\"Constraint_4\")\n\n# Define the objective: minimize fixed costs + shipping costs\nmodel.setObjective(\n    quicksum(FixedCost[w] * y[w] for w in range(NumWarehouses)) +\n    quicksum(UnitCost[w][r] * x[w, r] for w in range(NumWarehouses) for r in range(NumRegions)),\n    GRB.MINIMIZE\n)\n\n# Optimize the model\nmodel.optimize()\n\n# Output optimal objective value\nif model.status == GRB.OPTIMAL:\n    print(\"Optimal Objective Value: \", model.objVal)\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.objVal))\nelse:\n    with open(\"output_solution.txt\", \"w\") as f:\n        f.write(str(model.status))",
+      "ans": 4750.0
+    }
+  }
+]

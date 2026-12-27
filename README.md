@@ -1,10 +1,20 @@
 # Logic-TGRPO
 
-Research code for **From Expert Knowledge to Optimization Modeling: Prototype-Based Data Synthesis and Logical Reinforcement Learning** (Bo Hu, Qingcan Kang, Qian Liu, and Mingxuan Yuan; NeurIPS 2026). See the [conference page](https://neurips.cc/virtual/2026/loc/sydney/poster/153007) and [citation](CITATION.cff).
+Research code for **From Expert Knowledge to Optimization Modeling: Prototype-Based Data Synthesis and Logical Reinforcement Learning**, by Bo Hu, Qingcan Kang, Qian Liu, and Mingxuan Yuan. [NeurIPS 2026](https://neurips.cc/virtual/2026/loc/sydney/poster/153007) · [Citation](CITATION.cff)
 
-Logic-TGRPO adapts language models to write executable optimization models. The pipeline evolves problem statements around canonical OR prototypes, constructs Connection Graph (CG) formulations and solver code, trains a policy with supervised fine-tuning (SFT), fits a Logical Reward Model (LRM), and applies label-free test-time RL with majority voting and logic-aware rewards.
+Logic-TGRPO trains language models to turn operations research problems into mathematical formulations and executable solver code. Seventeen prototypes guide problem and solution synthesis. The resulting examples support supervised fine-tuning (SFT) and training of a Logical Reward Model (LRM). At test time, the policy learns from unlabeled problem statements using group voting, logic, and prototype rewards.
 
-This is a **source-only release**. Bring your own seed statements, prototype library, OR-Instruct subset, benchmark files, and model weights. Running the commands produces local data and adapters. The exact experimental subsets and trained checkpoints are not distributed, so the instructions reproduce the workflow, not the paper's reported scores bit for bit. [Reproduction notes](docs/reproduction.md) explain the protocol and the differences from the experiment environment.
+![Figure 1. The full SFT and Logic-TGRPO pipeline, prototype-guided synthesis, and Logical Reward Model training on Synthetic Problems.](docs/assets/pipeline.png)
+
+*Figure 1 from the paper. Panel (a) shows policy training, (b) shows how the prototypes guide synthesis, and (c) shows how reasoning on synthetic problems supplies the LRM training targets.* [View full size](docs/assets/pipeline.png)
+
+## What is included
+
+The package includes the [17 original OR prototypes](src/logic_tgrpo/prototypes.json) for the families in Appendix A. Each entry contains the problem statement, source, Connection Graph (CG) model, solver code, and recorded objective value. Synthesis uses the reference models and code. The RL judge uses the family names and [structural criteria](src/logic_tgrpo/synthesis/prototypes.py) from Appendix A. To use another library, pass `--prototypes PATH` to each of those commands.
+
+The [input guide](docs/inputs.md#prototype-library) explains the reference code and how the loader keeps stored answers out of prompts. Some prototype statements also occur in benchmarks. See the [reproduction notes](docs/reproduction.md#prototype-and-evaluation-overlap) when interpreting results.
+
+Supply your own seed statements, OR-Instruct subset, benchmark files, and model weights. The repository excludes the training and evaluation datasets, generated runs, and model checkpoints. The commands below reproduce the workflow. Exact scores depend on the inputs, training runs, and checkpoint selection.
 
 ## Install and check the command line
 
@@ -15,6 +25,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 logic-tgrpo --help
+python -c 'from logic_tgrpo.synthesis.prototypes import load_prototypes; print(len(load_prototypes()))'  # 17
 python -m unittest discover -s tests -v
 ```
 
@@ -40,13 +51,11 @@ docker image inspect logic-tgrpo-solver --format '{{.Id}}'
 
 [Inputs and sources](docs/inputs.md) lists each file's fields and links to public starting points. In these commands, put your inputs in `data/`, intermediate files in `runs/`, and trained outputs in `checkpoints/`; all three directories are ignored by Git. Use a fresh output directory for a new run.
 
-**1. Evolve seed problems and construct solutions.** Each solution includes a structured CG, runnable Gurobi code, and a numerical objective. Generate a larger candidate pool if you need room for filtering, and select the records you want to use for training. For example, place the reviewed records in `data/curated-synthetic.jsonl`.
+**1. Evolve seed problems and construct solutions.** Each solution includes a structured CG, runnable Gurobi code, and a numerical objective. The example requests 130 candidates to allow for filtering. For the paper's Combined setting, review the formulations and keep 100 synthetic examples in `data/curated-synthetic.jsonl`. Generate more candidates if needed.
 
 ```bash
-logic-tgrpo evolve --seeds data/seeds.jsonl \
-  --prototypes data/prototypes.json --count 130 --output runs/problems.jsonl
-logic-tgrpo synthesize-solutions --input runs/problems.jsonl \
-  --prototypes data/prototypes.json --output runs/synthetic.jsonl
+logic-tgrpo evolve --seeds data/seeds.jsonl --count 130 --output runs/problems.jsonl
+logic-tgrpo synthesize-solutions --input runs/problems.jsonl --output runs/synthetic.jsonl
 ```
 
 **2. Train the SFT policy.** Supplying both sources trains the Combined variant. Use only `--or-instruct` or only `--synthetic` for the corresponding ablations.
@@ -80,18 +89,18 @@ logic-tgrpo sample-adaptation \
   --benchmark ReSocratic=data/benchmarks/resocratic.jsonl \
   --count 100 --output runs/unlabeled.jsonl
 logic-tgrpo train-rl --input runs/unlabeled.jsonl --sft-adapter checkpoints/sft \
-  --lrm-adapter checkpoints/lrm --prototypes data/prototypes.json \
-  --output-dir checkpoints/logic-tgrpo
+  --lrm-adapter checkpoints/lrm --output-dir checkpoints/logic-tgrpo
 ```
 
-**5. Score greedy pass@1.** Repeat the commands below for each benchmark, changing the input and output names. During prediction the input is read only for the problem statement. `score` compares the executed objective against the reference supplied separately. Use `summarize --result NAME=PATH` for each scored file to compute the unweighted mean across benchmarks.
+**5. Score greedy pass@1.** Repeat the commands below for each benchmark, changing the input and output names. Prediction reads only the problem statement. The two zero tolerances request the paper's exact numerical comparison against a separate reference. Pass each scored file to `summarize` using repeated `--result NAME=PATH` arguments to compute the unweighted mean across benchmarks.
 
 ```bash
 logic-tgrpo predict --input data/benchmarks/industryor.jsonl \
   --sft-adapter checkpoints/sft --rl-adapter checkpoints/logic-tgrpo \
   --mode thinking --output runs/industryor-predictions.jsonl
 logic-tgrpo score --predictions runs/industryor-predictions.jsonl \
-  --reference data/benchmarks/industryor.jsonl --output runs/industryor-score.jsonl
+  --reference data/benchmarks/industryor.jsonl --abs-tol 0 --rel-tol 0 \
+  --output runs/industryor-score.jsonl
 ```
 
 For frozen SFT, pass the SFT adapter and use `--mode sft`; for frozen SFT with reasoning, use `--mode thinking` without an RL adapter. Omitting both adapters in thinking mode evaluates the native base. `merge-policy` can export a local merged policy when needed.
@@ -100,6 +109,7 @@ For frozen SFT, pass the SFT adapter and use `--mode sft`; for frozen SFT with r
 
 | Path | Purpose |
 | --- | --- |
+| [`src/logic_tgrpo/prototypes.json`](src/logic_tgrpo/prototypes.json) | The 17 reference problems, CG models, solver scripts, and recorded answers |
 | `src/logic_tgrpo/synthesis/` | Prototype loading and judging, problem evolution, and the adapted OptiMUS CG modules |
 | `src/logic_tgrpo/training.py` | Policy LoRA SFT and logical reward regression |
 | `src/logic_tgrpo/grpo.py`, `rewards.py` | Group rollouts, gated reward, and the raw-reward policy update |

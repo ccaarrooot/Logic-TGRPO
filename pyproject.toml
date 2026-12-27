@@ -29,3 +29,6 @@ logic-tgrpo = "logic_tgrpo.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+logic_tgrpo = ["prototypes.json"]
