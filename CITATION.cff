@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the accompanying paper."
+title: "Logic-TGRPO"
+type: software
+authors:
+  - family-names: Hu
+    given-names: Bo
+  - family-names: Kang
+    given-names: Qingcan
+  - family-names: Liu
+    given-names: Qian
+  - family-names: Yuan
+    given-names: Mingxuan
+preferred-citation:
+  type: conference-paper
+  title: "From Expert Knowledge to Optimization Modeling: Prototype-Based Data Synthesis and Logical Reinforcement Learning"
+  authors:
+    - family-names: Hu
+      given-names: Bo
+    - family-names: Kang
+      given-names: Qingcan
+    - family-names: Liu
+      given-names: Qian
+    - family-names: Yuan
+      given-names: Mingxuan
+  collection-title: "Advances in Neural Information Processing Systems"
+  year: 2026
+  url: "https://neurips.cc/virtual/2026/loc/sydney/poster/153007"

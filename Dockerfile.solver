@@ -1,0 +1,5 @@
+FROM python:3.11-slim
+RUN python -m pip install --no-cache-dir gurobipy==13.0.1 numpy==2.2.6
+ENV PYTHONDONTWRITEBYTECODE=1
+WORKDIR /tmp
+USER 65534:65534
